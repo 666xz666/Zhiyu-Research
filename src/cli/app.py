@@ -12,12 +12,13 @@ from rich.progress import track
 
 from src.config import IMAGES, INDEX, PAPERS
 from src.embeddings.onnx import OnnxEncoder
+from src.llm import create_provider
 from src.parsers.files import scan
 from src.retrieval.images import photo_prompt
 from src.retrieval.search import Mode, Search
-from src.services.deepseek import DeepSeekClassifier
 from src.services.library import Library
 from src.services.organizer import LocalClassifier, Organizer, parse_topics
+from src.services.topics import TopicClassifier
 from src.storage.index import Index
 
 app = typer.Typer(
@@ -29,6 +30,10 @@ Directory = Annotated[
 ]
 Topics = Annotated[str, typer.Option("--topics", help="逗号分隔的主题，如 CV,NLP,RL")]
 Limit = Annotated[int, typer.Option("--top-k", "-k", min=1)]
+Provider = Annotated[
+    str | None,
+    typer.Option("--llm", help="显式选择云端提供方，如 deepseek。会发送文本并可能计费"),
+]
 Cloud = Annotated[
     bool,
     typer.Option(
@@ -87,8 +92,22 @@ def index_images(dir_path: Directory, rebuild: bool = False) -> None:
     ingest(dir_path, True, rebuild)
 
 
+def provider_name(llm: str | None, deepseek: bool) -> str | None:
+    """解析兼容参数，避免向非预期的服务发送数据。
+
+    Args:
+        llm: 显式提供方。
+        deepseek: 旧版快捷开关。
+    Returns:
+        模型名称，未指定时保持纯本地模式。
+    """
+    if deepseek and llm not in (None, "deepseek"):
+        raise typer.BadParameter("--deepseek 与 --llm 指定的提供方冲突")
+    return "deepseek" if deepseek else llm
+
+
 def organize(
-    files: list[Path], root: Path, topics: str, dry_run: bool, deepseek: bool
+    files: list[Path], root: Path, topics: str, dry_run: bool, provider: str | None
 ) -> None:
     """对文件快照执行统一分类，批次内复用主题向量。"""
     try:
@@ -100,8 +119,8 @@ def organize(
         return
     try:
         classifier = (
-            DeepSeekClassifier(labels)
-            if deepseek
+            TopicClassifier(labels, create_provider(provider))
+            if provider is not None
             else LocalClassifier(OnnxEncoder(), labels)
         )
     except ValueError as exc:
@@ -118,13 +137,14 @@ def add_paper(
     topics: Topics,
     dry_run: Preview = False,
     deepseek: Cloud = False,
+    llm: Provider = None,
 ) -> None:
     """分类并移动单篇 PDF 至同级主题目录。"""
     if path.is_symlink() or path.suffix.lower() != ".pdf":
         raise typer.BadParameter("需要普通 PDF 文件")
     source = path.resolve()
     root = source.parent
-    organize([source], root, topics, dry_run, deepseek)
+    organize([source], root, topics, dry_run, provider_name(llm, deepseek))
 
 
 @app.command("organize_papers")
@@ -133,9 +153,10 @@ def organize_papers(
     topics: Topics,
     dry_run: Preview = False,
     deepseek: Cloud = False,
+    llm: Provider = None,
 ) -> None:
     """递归分类并归档到指定目录下的主题子目录。"""
-    organize(scan(dir_path), dir_path, topics, dry_run, deepseek)
+    organize(scan(dir_path), dir_path, topics, dry_run, provider_name(llm, deepseek))
 
 
 @app.command("index_status")

@@ -7,8 +7,10 @@ from time import perf_counter
 
 from src.config import ROOT
 from src.embeddings.onnx import OnnxEncoder
-from src.services.deepseek import MODEL, DeepSeekClassifier
+from src.llm import create_provider
+from src.llm.deepseek import MODEL
 from src.services.organizer import LocalClassifier
+from src.services.topics import TopicClassifier
 
 TOPICS = ["CV", "NLP", "Multimodal", "Generative", "RL", "Embodied"]
 
@@ -59,7 +61,7 @@ def evaluate_topics(folder: Path, output: Path, cloud: bool) -> None:
                 continue
             if classifier is None:
                 classifier = (
-                    DeepSeekClassifier(TOPICS)
+                    TopicClassifier(TOPICS, create_provider("deepseek"))
                     if cloud
                     else LocalClassifier(OnnxEncoder(), TOPICS)
                 )

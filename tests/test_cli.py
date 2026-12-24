@@ -133,7 +133,7 @@ def test_cloud_failure_preserves_file(tmp_path, run, monkeypatch):
     """批量分类遇到鉴权错误时保留原文件，错误信息不得泄漏密钥。"""
     import httpx
 
-    from src.services import deepseek
+    from src.llm import deepseek
 
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-placeholder")
     monkeypatch.setattr(
@@ -205,3 +205,26 @@ def test_rebuild_scope_and_preserved_timestamp(tmp_path, run):
     outside.unlink()
     run("index_images", root, "--rebuild")
     assert "文件 1，分块 1，失效路径 1" in run("index_status", "--images")
+
+
+def test_custom_classifier_provider(tmp_path, run, monkeypatch):
+    """新提供方无需继承 DeepSeek 类，也无需读取其密钥。"""
+    from src.llm import PROVIDERS
+    from src.llm.base import Completion
+
+    class Custom:
+        def generate(self, system, data, max_tokens):
+            assert data["topics"] == ["CV", "NLP"]
+            assert set(data) == {"topics", "excerpt"}
+            return Completion({"index": 1})
+
+    monkeypatch.setitem(PROVIDERS, "custom", Custom)
+    path = paper(tmp_path / "test.pdf", "computer vision")
+    assert "NLP/test.pdf" in run(
+        "add_paper", path, "--topics", "CV,NLP", "--llm", "custom", "--dry-run"
+    )
+    run(
+        "add_paper", path, "--topics", "CV,NLP", "--llm", "custom", "--deepseek", code=2
+    )
+    run("add_paper", path, "--topics", "CV,NLP", "--llm", "unknown", code=1)
+    assert path.exists()

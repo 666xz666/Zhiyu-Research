@@ -78,7 +78,7 @@ python main.py index_papers tmp/inbox
 
 ### DeepSeek 云端分类
 
-归档与评测均需显式传入 `--deepseek` 才启用云端。每篇论文发送候选主题和首个非空文本块（最多 1000 个字符，可能含作者、邮箱等信息）。请求不附加文件路径、PDF 原件或图片。**预览也会发送文本并可能产生费用。** 保密材料应使用默认本地模式。
+归档使用 `--llm deepseek` 显式选择提供方，兼容快捷参数 `--deepseek`。评测命令独立使用 `--deepseek`。每篇论文发送候选主题和首个非空文本块（最多 1000 个字符，可能含作者、邮箱等信息）。请求不附加文件路径、PDF 原件或图片。**预览也会发送文本并可能产生费用。** 保密材料应使用默认本地模式。
 
 凭据优先读取进程环境变量 `DEEPSEEK_API_KEY`，其次读取 `MULTIMODAL_KEY_FILE` 指向的文件，默认路径为 `~/Documents/Notes/Private/apikey_llm.txt`。文件按三行一组存储，依次为 `[deepseek]`、`https://api.deepseek.com/v1` 和密钥。POSIX 系统须由当前用户持有文件，建议权限为 `600`。设置 `DEEPSEEK_PROFILE=deepseek-2` 可选择备用分组。密钥文件应保存在仓库外，密钥值不得写入命令行参数或项目配置。
 
@@ -88,6 +88,12 @@ python main.py organize_papers tmp/inbox --topics "CV,NLP,RL" --deepseek --dry-r
 ```
 
 分类使用 `deepseek-flash`，仅访问固定的 DeepSeek 官方 HTTPS 接口，禁止重定向。响应只能选择本地候选主题编号。请求失败或编号非法时保留对应源文件，不自动切换凭据。移除 `--dry-run` 才执行移动。
+
+### 模型接口
+
+[LanguageModel](src/llm/base.py) 定义 `generate(system, data, max_tokens) -> Completion`。业务层负责筛选输入与验证结果，适配器负责独立鉴权、固定端点、超时、结构化输出解析和脱敏错误。返回值包含 `data` 和可选的 `usage`，失败时抛出 `LLMError`。每个请求独立返回用量。
+
+实现新供应商时，在 `src/llm/` 下实现协议并在 [PROVIDERS](src/llm/__init__.py) 注册无参工厂。注册时不读凭据，只有选择该提供方时才创建实例。未知名称与冲突选项直接报错。分类器通过构造参数接收模型，无需继承具体客户端。评测中的 DeepSeek 费用口径仅适用于对应模型。
 
 ## 技术结构
 
@@ -100,6 +106,7 @@ python main.py organize_papers tmp/inbox --topics "CV,NLP,RL" --deepseek --dry-r
 | src/storage | Chroma 持久化向量索引及内置 SQLite 元数据 |
 | src/retrieval | BM25、RRF、多语言交叉编码器和图片提示模板 |
 | src/evaluation | 语料校验、分类和检索评测、离线复算 |
+| src/llm | 结构化生成接口、提供方工厂与 DeepSeek 适配器 |
 | src/services | 增量导入、文件级去重、主题分类与移动 |
 
 分类采用论文开头最多三个文本块与候选主题的向量相似度，默认单标签。交叉领域论文和主题不匹配的论文仍会选择最接近的候选项，适合先预览。扫描件需先做 OCR。切换模型或分块策略时应更换集合名并重新导入，以免混用不同向量空间。

@@ -85,7 +85,7 @@ def test_cache_and_api_scope(tmp_path, monkeypatch):
     class Dummy:
         """不执行网络请求的测试替身。"""
 
-        def __init__(self, labels):
+        def __init__(self, labels, model):
             self.labels = labels
             self.usage = {"prompt_tokens": 7, "completion_tokens": 3}
 
@@ -93,7 +93,8 @@ def test_cache_and_api_scope(tmp_path, monkeypatch):
             calls.append(source)
             return "NLP"
 
-    monkeypatch.setattr(topics, "DeepSeekClassifier", Dummy)
+    monkeypatch.setattr(topics, "create_provider", lambda _: None)
+    monkeypatch.setattr(topics, "TopicClassifier", Dummy)
     for _ in range(2):
         topics.evaluate_topics(tmp_path, tmp_path, True)
     assert calls == [path]

@@ -7,7 +7,8 @@ import httpx
 import pytest
 
 from src.config.secrets import deepseek_key
-from src.services.deepseek import DeepSeekClassifier
+from src.llm import create_provider
+from src.services.topics import TopicClassifier
 
 
 def test_profile(tmp_path, monkeypatch):
@@ -54,7 +55,7 @@ def test_topic_validation(value, monkeypatch):
         )
 
     monkeypatch.setattr(httpx, "post", post)
-    client = DeepSeekClassifier(["CV", "NLP"])
+    client = TopicClassifier(["CV", "NLP"], create_provider("deepseek"))
     if type(value) is int and value == 1:
         assert client.choose("x" * 2000) == "NLP"
     else:
