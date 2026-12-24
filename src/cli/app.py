@@ -384,3 +384,22 @@ def agent(request: str, llm: Provider = None, plan_only: bool = False) -> None:
             typer.echo(result.text)
     except (ValueError, RuntimeError, OSError) as exc:
         raise typer.BadParameter(str(exc)) from None
+
+
+@app.command("web")
+def web(
+    port: Annotated[int, typer.Option(min=0, max=65535)] = 8765, built: bool = False
+) -> None:
+    """启动仅供本机访问的只读资料库。"""
+    import uvicorn
+
+    from src.web.server import STATIC, create_app
+
+    assets = STATIC.parent / "dist" if built else STATIC
+    if not (assets / "index.html").is_file():
+        raise typer.BadParameter(
+            "找不到前端资源，请先执行 npm --prefix src/web run build"
+        )
+    uvicorn.run(
+        create_app(library, assets), host="127.0.0.1", port=port, proxy_headers=False
+    )

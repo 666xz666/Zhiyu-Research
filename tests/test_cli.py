@@ -411,3 +411,46 @@ def test_agent_permissions():
             plan("把 a.pdf 移到 CV", registry(cli.library, lambda *_: True), Stub())
     with pytest.raises(ValueError):
         plan("把 a.pdf 移到 CV", registry(cli.library))
+
+
+def test_web_workspace(tmp_path, run):
+    """验证本机边界、页面定位与 Web 工具权限。"""
+    from fastapi.testclient import TestClient
+
+    from src.web.server import create_app
+
+    source = paper(tmp_path / "a.pdf", "We propose a vision algorithm.", "Second page.")
+    run("index_papers", tmp_path)
+    Image.new("RGB", (20, 20), "red").save(tmp_path / "sample.png")
+    run("index_images", tmp_path)
+    with TestClient(
+        create_app(cli.library), base_url="http://127.0.0.1:8765"
+    ) as client:
+        assert client.get("/api/health").json() == {"status": "ready"}
+        assert client.get("/", headers={"Host": "external.example"}).status_code == 403
+        assert (
+            client.get(
+                "/api/library", headers={"Origin": "https://external.example"}
+            ).status_code
+            == 403
+        )
+        rows = client.get("/api/library").json()
+        assert len(rows) == 2 and str(tmp_path) not in str(rows)
+        for row in rows:
+            preview = client.get("/api/preview/" + row["id"])
+            assert preview.headers["content-type"] == "image/jpeg"
+            if not row["images"]:
+                assert preview.headers["x-pages"] == "2"
+                assert (
+                    client.get("/api/preview/" + row["id"] + "?page=3").status_code
+                    == 400
+                )
+        assert client.get("/api/preview/missing").status_code == 404
+        assert (
+            client.post("/api/search", json={"text": "vision"}).json()[0]["page"] == 1
+        )
+        assert (
+            client.post("/api/agent", json={"text": "把 a.pdf 移到 CV"}).status_code
+            == 400
+        )
+        assert source.exists()

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>知屿 · 本地知识库</title>
+  <base href="/static/" />
+  <link rel="stylesheet" href="./style.css" />
+  <header>
+    <div class="wrap bar">
+      <strong
+        ><svg viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="#10665c" />
+          <path d="M7 10l10 4v14L7 24zm12 4l10-4v14l-10 4z" fill="#fff" />
+          <circle cx="18" cy="8" r="3" fill="#cbeb90" /></svg
+        >知屿</strong
+      >
+      <nav>
+        <button data-tab="papers" class="on">论文库</button
+        ><button data-tab="images">图片库</button
+        ><button data-tab="agent">任务助手</button>
+      </nav>
+      <small>●　仅本机</small>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <div class="art"></div>
+      <h1>论文库</h1>
+      <p id="desc">正在读取本地索引…</p>
+      <form>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <circle cx="10" cy="10" r="7" />
+          <path d="M15 15l6 6" /></svg
+        ><input
+          type="search"
+          aria-label="搜索或输入任务"
+          required
+          maxlength="1000"
+        /><button id="go">搜索</button>
+      </form>
+    </section>
+    <div class="bar tools">
+      <h2 aria-live="polite"></h2>
+      <button id="reset">刷新资料库</button>
+    </div>
+    <div id="results"></div>
+  </main>
+  <dialog>
+    <div class="bar"><b></b><button id="close">关闭 ×</button></div>
+    <img id="full" alt="文件预览" />
+    <footer>
+      <button id="prev">上一页</button><span></span
+      ><button id="next">下一页</button>
+    </footer>
+  </dialog>
+  <script type="module" src="./app.js"></script>
+</html>

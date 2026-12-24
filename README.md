@@ -18,6 +18,32 @@ Windows PowerShell 中使用 `.venv\Scripts\Activate.ps1` 激活环境。未激�
 
 首次使用相应功能时按需下载模型。优先访问 ModelScope，失败后使用 Hugging Face 的固定提交。两处来源均校验 SHA-256。基础模型约 1 GB，首次使用精排时下载约 136 MB 的多语言交叉编码器和分词器。设置 `HF_HUB_OFFLINE=1` 后只使用本地文件。环境变量 `MULTIMODAL_MODELS` 和 `MULTIMODAL_INDEX` 可分别覆盖默认的 `models/` 和 `indexes/` 目录。
 
+## 本地 Web 工作台
+
+环境准备完成后执行 `python main.py web`，浏览器打开 [知屿](http://127.0.0.1:8765/)。端口可通过 `--port` 指定。源码模式直接加载本地 HTML、CSS 与 JavaScript，无需前端开发服务器。
+
+- 论文库支持混合检索、原文片段、命中页预览和翻页。
+- 图片库支持自然语言检索、缩略图浏览和大图预览。
+- 任务助手调用本地只读工具，支持“先查论文 Transformer，然后总结第一篇”。文件导入、移动确认和云端调用保留在 CLI。索引发生变化后可点击“刷新资料库”。
+
+### 前端构建与桌面客户端
+
+开发环境使用 Node.js 24 和 npm，前端依赖锁定在 `src/web/package-lock.json`。以下命令在仓库根目录执行，构建前先停止占用同一端口的服务。
+
+```bash
+npm --prefix src/web ci --registry=https://registry.npmmirror.com
+npm --prefix src/web run check
+npm --prefix src/web run build
+python main.py web --built
+```
+
+Vite 输出至 `src/web/dist`，运行构建产物只需 Python 后端和静态文件。桌面打包建议使用 Tauri 窗口加载同源本地页面，由独立的 Python 子进程提供界面和 API。桌面启动器仍需完成以下工作。
+
+1. 按目标平台打包 Python 运行时、Chroma、ONNX Runtime、PyMuPDF 和前端产物。排除私有资料、密钥、索引及开发依赖。模型按需下载或另行分发。
+2. 在启动子进程前设置 `MULTIMODAL_HOME` 指向用户可写应用数据目录，例如 macOS 的 `~/Library/Application Support/Zhiyu`。单独设置的 `MULTIMODAL_MODELS` 和 `MULTIMODAL_INDEX` 优先级更高。已有资料库需显式选择原目录或迁移，原文件路径改变后需重新索引。
+3. 使用 `--port 0` 分配空闲端口，通过启动器通信通道传递实际端口和随机会话凭据，轮询 `/api/health`，窗口关闭时回收子进程。当前 Web 服务只绑定 127.0.0.1，检查来源但没有本机进程级鉴权。
+4. 通过系统文件选择器授权导入路径，文件移动保留逐次确认。密钥接入系统凭据存储。发布前验证离线启动、升级迁移、签名与公证。
+
 ## 使用方法
 
 [作业文档](docs/request.md)附录提供 50 篇论文和 COCO128 下载链接。样例路径为 `data/papers/` 和 `data/coco128/images/train2017/`，数据、权重、索引和本地环境均不提交到 Git。
