@@ -372,3 +372,42 @@ def test_pdf_visual_provider(tmp_path, run, monkeypatch):
     )
     run("describe_image", path, "--page", 1, "--llm", "visual")
     assert sizes[0] == (50, 40) and len(sizes) == 2 and max(sizes[1]) == 1600
+
+
+def test_agent_workflow(tmp_path, run):
+    """临时索引验证任务串联、移动确认与路径同步。"""
+    a = paper(tmp_path / "a.pdf", "We propose a vision algorithm for image processing.")
+    run("index_papers", tmp_path)
+    assert "第 1 页" in run("agent", "先查论文 vision，然后总结第一篇")
+    command = ["agent", "把 a.pdf 移动到 CV"]
+    run(*command, "--plan-only")
+    runner = CliRunner()
+    assert runner.invoke(cli.app, command, input="n\n").exit_code == 0
+    assert a.exists() and not (tmp_path / "CV").exists()
+    assert runner.invoke(cli.app, command, input="y\n").exit_code == 0
+    target = tmp_path / "CV" / a.name
+    assert target.exists() and not a.exists()
+    assert str(target) in run("search_paper", "vision", "--files-only")
+    run("agent", "把 a.pdf 移到 ../other", code=2)
+    run("agent", "删除 a.pdf", code=2)
+
+
+def test_agent_permissions():
+    """拒绝云端虚构路径、注入额外参数及只读环境下的移动请求。"""
+    from src.agent.core import plan
+    from src.agent.workspace import registry
+    from src.llm.base import Completion
+
+    class Stub:
+        def generate(self, system, data, max_tokens):
+            return Completion({"steps": [item]})
+
+    for item in [
+        {"tool": "move", "query": "other.pdf", "folder": "CV"},
+        {"tool": "move", "query": "a.pdf", "folder": "CV", "confirm": True},
+        {"tool": "shell", "query": "ls"},
+    ]:
+        with pytest.raises(ValueError):
+            plan("把 a.pdf 移到 CV", registry(cli.library, lambda *_: True), Stub())
+    with pytest.raises(ValueError):
+        plan("把 a.pdf 移到 CV", registry(cli.library))

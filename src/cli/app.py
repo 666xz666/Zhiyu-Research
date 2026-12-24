@@ -359,3 +359,28 @@ def review(
 
 
 register(app, lambda: OnnxEncoder(True), lambda: Index(INDEX, IMAGES))
+
+
+@app.command("agent")
+def agent(request: str, llm: Provider = None, plan_only: bool = False) -> None:
+    """规划并执行资料库任务。--llm 仅发送指令和工具说明，移动前逐项确认。"""
+    from src.agent.core import execute, plan
+    from src.agent.workspace import registry
+
+    def confirm(source: Path, target: Path) -> bool:
+        """明确显示实际路径，默认拒绝。"""
+        return typer.confirm(
+            f"确认移动 {str(source)!r} → {str(target)!r}？", default=False
+        )
+
+    tools = registry(library, confirm)
+    try:
+        steps = plan(request, tools, create_provider(llm) if llm is not None else None)
+        for i, s in enumerate(steps, 1):
+            typer.echo(f"{i}. {s.tool}  {s.query} {s.folder}".rstrip())
+        if plan_only:
+            return
+        for result in execute(steps, tools):
+            typer.echo(result.text)
+    except (ValueError, RuntimeError, OSError) as exc:
+        raise typer.BadParameter(str(exc)) from None
