@@ -9,7 +9,7 @@ import numpy as np
 
 from src.embeddings.onnx import Encoder
 from src.parsers.files import passages
-from src.storage.index import Index
+from src.services.library import Library
 
 ALIASES = {
     "cv": "computer vision, image recognition, object detection",
@@ -103,9 +103,17 @@ class LocalClassifier:
 class Organizer:
     """统一处理本地及云端分类后的文件操作。"""
 
-    def __init__(self, classifier: Classifier, index: Index, topics: list[str]) -> None:
+    def __init__(
+        self,
+        classifier: Classifier,
+        library: Library,
+        topics: list[str],
+        *,
+        ingest: bool = True,
+    ) -> None:
         self.classifier = classifier
-        self.index = index
+        self.library = library
+        self.ingest = ingest
         self.topics = topics
 
     def organize(self, source: Path, root: Path, dry_run: bool) -> Path:
@@ -113,15 +121,22 @@ class Organizer:
         topic = self.classifier.classify(source)
         if topic not in self.topics:
             raise ValueError("分类结果不在候选主题中")
-        # 单篇导入只在源文件所在目录内操作，避免重复嵌套同名主题。
-        if source.parent == root and root.name == topic:
-            return source
-        target = destination(source, root, topic)
-        if dry_run or source == target:
+        # 已处于目标主题目录时仍允许补齐索引，但不创建嵌套目录。
+        target = (
+            source
+            if source.parent == root and root.name == topic
+            else destination(source, root, topic)
+        )
+        if dry_run:
+            return target
+        # 在移动前完成编码，解析或模型失败时原件仍在原位。
+        if self.ingest:
+            self.library.ingest(source)
+        if source == target:
             return target
         move_file(source, target)
         try:
-            self.index.relocate(source, target)
+            self.library.index.relocate(source, target)
         except Exception:
             move_file(target, source)
             raise

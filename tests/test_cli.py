@@ -714,3 +714,27 @@ def test_batch_undo(tmp_path, run):
         a.unlink()
         assert c.post(undo).is_success and a.exists()
         assert c.post(undo).status_code == 409
+
+
+def test_course_direct_import(tmp_path, run):
+    """从空索引直接归档，预览不建库，实际归档后即可检索最终路径。"""
+    root = tmp_path / "inbox"
+    root.mkdir()
+    a = paper(root / "first.pdf", "computer vision")
+    b = paper(root / "second.pdf", "language models")
+    topics = ["--topics", "CV,NLP"]
+    run("add_paper", a, *topics, "--dry-run")
+    assert a.exists() and "文件 0，" in run("index_status")
+    run("add_paper", a, *topics)
+    assert run("search_paper", "vision", "--files-only").strip() == str(
+        root / "CV" / a.name
+    )
+    run("organize_papers", root, *topics)
+    assert run("search_paper", "language", "--files-only", "-k", 1).strip() == str(
+        root / "NLP" / b.name
+    )
+    run("organize_papers", root, *topics)
+    assert "文件 2，分块 2，失效路径 0" in run("index_status")
+    third = paper(root / "third.pdf", "third language model")
+    run("add_paper", third, *topics, "--no-index")
+    assert (root / "NLP" / third.name).exists() and "文件 2，" in run("index_status")

@@ -18,6 +18,43 @@ Windows PowerShell 中使用 `.venv\Scripts\Activate.ps1` 激活环境。未激�
 
 首次使用相应功能时按需下载模型。优先访问 ModelScope，失败后使用 Hugging Face 的固定提交。两处来源均校验 SHA-256。基础模型约 1 GB，首次使用精排时下载约 136 MB 的多语言交叉编码器和分词器。设置 `HF_HUB_OFFLINE=1` 后只使用本地文件。环境变量 `MULTIMODAL_MODELS` 和 `MULTIMODAL_INDEX` 可分别覆盖默认的 `models/` 和 `indexes/` 目录。
 
+## 课程核心功能与运行演示
+
+六个接口共用根目录的 `main.py`，默认采用本地模型，无需 API 密钥。归档命令会移动文件，示例中的 `tmp/inbox` 应仅存放待整理的副本。
+
+| 功能 | 命令示例 |
+| --- | --- |
+| 递归导入论文 | `python main.py index_papers data/papers` |
+| 导入图片 | `python main.py index_images data/coco128/images/train2017` |
+| 按语义定位论文和页码 | `python main.py search_paper "残差网络如何缓解深层网络的退化？" -k 1` |
+| 用中文描述搜图 | `python main.py search_image "长颈鹿" -k 1 --files-only` |
+| 单篇分类、归档和索引 | `python main.py add_paper tmp/inbox/1512.03385.pdf --topics CV,NLP,RL` |
+| 批量整理并同步索引 | `python main.py organize_papers tmp/inbox --topics CV,NLP,RL` |
+
+### 一键验收
+
+按[课程要求附录](docs/request.md)准备样例。完整论文库含 50 篇 PDF。独立验收仅需将 `1512.03385.pdf`、`1706.03762.pdf`、`1707.06347.pdf` 放入 `data/papers/`，并将 COCO128 的 128 张图片解压至 `data/coco128/images/train2017/`。
+
+```bash
+python -m src.evaluation.course
+```
+
+脚本在临时目录从空索引开始，复制三篇论文并只读访问图片。任一命令失败或断言不符时以非零状态退出，结束后自动清理临时目录。完整数据集的检索指标见[评测说明](docs/evaluation.md)。
+
+### 运行结果
+
+在 50 篇论文中检索残差网络的退化问题，首条结果为《Deep Residual Learning for Image Recognition》第 2 页。
+
+![论文库语义检索结果](docs/demo/papers.png)
+
+在 COCO128 中搜索“长颈鹿”，首条结果为 `000000000072.jpg`。
+
+![图片库中文检索结果](docs/demo/images.png)
+
+独立验收中，三篇论文分别归入 CV、NLP、RL 目录。归档前后文件哈希一致，检索返回移动后的路径，失效路径为零。下图展示验收脚本的输出，省略公共路径前缀。
+
+![单篇预览、实际归档、批量分类及归档后的检索路径](docs/demo/archive.png)
+
 ## 本地 Web 工作台
 
 环境准备完成后执行 `python main.py web`，浏览器打开 [知屿](http://127.0.0.1:8765/)。端口可通过 `--port` 指定。源码模式直接加载本地 HTML、CSS 与 JavaScript。运行 `npm ci --prefix src/web` 安装 PDF.js 后，可使用离线连续阅读、目录、缩略图、跳页、文本选择与查找。缺少组件时回退到单页图片。文内查找按页导航，单个文本块内的匹配可高亮，跨块短语可能漏检。“摘录到笔记”将页码和所选原文放入可编辑的笔记，需保存后生效，不修改 PDF。
@@ -232,10 +269,9 @@ python main.py add_paper tmp/inbox/1706.03762.pdf --topics "CV,NLP,RL" --dry-run
 python main.py add_paper tmp/inbox/1706.03762.pdf --topics "CV,NLP,RL"
 python main.py organize_papers tmp/inbox --topics "CV,NLP,RL" --dry-run
 python main.py organize_papers tmp/inbox --topics "CV,NLP,RL"
-python main.py index_papers tmp/inbox
 ```
 
-单篇命令在源文件所在目录归档，批量命令统一归入指定根目录的主题子目录。同名文件自动追加数字。已索引论文移动时同步更新路径，未索引论文需执行导入命令。批量操作遇到文件错误会继续处理其他文件，最终以非零状态退出。
+单篇命令在源文件所在目录归档，批量命令统一归入指定根目录的主题子目录。同名文件自动追加数字。默认在移动前索引新论文，移动后同步已有索引路径。相同内容已有可访问原件时，检索仍返回该原件。使用 `--no-index` 可跳过新论文入库，已有索引仍同步路径。`--dry-run` 仅预览分类，不移动文件或写入论文记录。批量操作遇到文件错误会继续处理其他文件，最终以非零状态退出。
 
 ### DeepSeek 云端分类
 

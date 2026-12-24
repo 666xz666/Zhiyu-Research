@@ -12,7 +12,7 @@ from rich.progress import track
 
 from src.cli.reports import report
 from src.cli.vision import register
-from src.config import IMAGES, INDEX, PAPERS
+from src.config import IMAGES, INDEX
 from src.embeddings.onnx import OnnxEncoder
 from src.llm import create_provider
 from src.llm.base import LLMError
@@ -46,6 +46,9 @@ Cloud = Annotated[
         "--deepseek",
         help="将主题与论文开头最多 1000 字符发送至 DeepSeek，预览也会调用计费 API",
     ),
+]
+NoIndex = Annotated[
+    bool, typer.Option("--no-index", help="只做文件归档，已有索引仍同步路径")
 ]
 Preview = Annotated[bool, typer.Option("--dry-run", help="仅预览，不移动文件")]
 
@@ -111,7 +114,12 @@ def provider_name(llm: str | None, deepseek: bool) -> str | None:
 
 
 def organize(
-    files: list[Path], root: Path, topics: str, dry_run: bool, provider: str | None
+    files: list[Path],
+    root: Path,
+    topics: str,
+    dry_run: bool,
+    provider: str | None,
+    no_index: bool,
 ) -> None:
     """对文件快照执行统一分类，批次内复用主题向量。"""
     try:
@@ -122,15 +130,16 @@ def organize(
         typer.echo("未找到 PDF")
         return
     try:
+        store = library(False)
         classifier = (
             TopicClassifier(labels, create_provider(provider))
             if provider is not None
-            else LocalClassifier(OnnxEncoder(), labels)
+            else LocalClassifier(store.encoder, labels)
         )
     except ValueError as exc:
         err.print(str(exc))
         raise typer.Exit(1) from None
-    organizer = Organizer(classifier, Index(INDEX, PAPERS), labels)
+    organizer = Organizer(classifier, store, labels, ingest=not no_index)
     prefix = "预览 → " if dry_run else "→ "
     batch(files, lambda p: prefix + str(organizer.organize(p, root, dry_run)))
 
@@ -140,6 +149,7 @@ def add_paper(
     path: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
     topics: Topics,
     dry_run: Preview = False,
+    no_index: NoIndex = False,
     deepseek: Cloud = False,
     llm: Provider = None,
 ) -> None:
@@ -148,7 +158,7 @@ def add_paper(
         raise typer.BadParameter("需要普通 PDF 文件")
     source = path.resolve()
     root = source.parent
-    organize([source], root, topics, dry_run, provider_name(llm, deepseek))
+    organize([source], root, topics, dry_run, provider_name(llm, deepseek), no_index)
 
 
 @app.command("organize_papers")
@@ -156,11 +166,19 @@ def organize_papers(
     dir_path: Directory,
     topics: Topics,
     dry_run: Preview = False,
+    no_index: NoIndex = False,
     deepseek: Cloud = False,
     llm: Provider = None,
 ) -> None:
     """递归分类并归档到指定目录下的主题子目录。"""
-    organize(scan(dir_path), dir_path, topics, dry_run, provider_name(llm, deepseek))
+    organize(
+        scan(dir_path),
+        dir_path,
+        topics,
+        dry_run,
+        provider_name(llm, deepseek),
+        no_index,
+    )
 
 
 @app.command("index_status")
