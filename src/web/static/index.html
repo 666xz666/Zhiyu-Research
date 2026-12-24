@@ -6,6 +6,7 @@
   <base href="/static/" />
   <link rel="stylesheet" href="./style.css" />
   <link rel="stylesheet" href="./surface.css" />
+  <link rel="stylesheet" href="./tasks.css" />
   <header>
     <div class="wrap bar">
       <strong
@@ -19,7 +20,8 @@
         <button data-tab="papers" class="on">论文库</button
         ><button data-tab="images">图片库</button
         ><button data-tab="chat">文献对话</button
-        ><button data-tab="agent">任务助手</button>
+        ><button data-tab="agent">指令助手</button
+        ><button id="jobsOpen">任务中心<span id="jobCount"></span></button>
       </nav>
       <div class="actions">
         <button id="glass" aria-label="液态玻璃" aria-pressed="true">
@@ -98,14 +100,19 @@
     </section>
     <div class="bar tools">
       <h2 aria-live="polite"></h2>
+      <div class="bar" id="paperActions">
+        <button id="compare">论文对比</button
+        ><button id="review">自动综述</button>
+      </div>
       <button id="reset">刷新资料库</button>
     </div>
     <div id="results"></div>
   </main>
   <dialog id="reader">
     <div class="bar">
-      <b></b><button id="move">移动文件</button
-      ><button id="close">关闭 ×</button>
+      <b></b><button id="similar" disabled>以图搜图</button
+      ><button id="vision" disabled>图像问答</button
+      ><button id="move">移动文件</button><button id="close">关闭 ×</button>
     </div>
     <img id="full" alt="文件预览" />
     <footer>
@@ -146,6 +153,53 @@
         ><button id="commit" class="primary">预览路径</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="taskForm" class="panel">
+    <div class="bar">
+      <h2 id="taskTitle"></h2>
+      <button data-dismiss>关闭 ×</button>
+    </div>
+    <form id="submitTask">
+      <div id="papersPick" hidden>
+        <label for="filterPapers" id="picked">选择 2 至 6 篇论文</label>
+        <input
+          id="filterPapers"
+          placeholder="按标题或文件名筛选"
+          type="search"
+        />
+        <div id="paperList"></div>
+      </div>
+      <label id="promptLabel" for="taskPrompt"></label>
+      <input id="taskPrompt" maxlength="1000" required />
+      <label for="engine">处理方式</label>
+      <select id="engine">
+        <option value="">本地处理</option>
+        <option value="deepseek">DeepSeek</option>
+      </select>
+      <div id="alternatives">
+        <label for="options">候选答案（至少两项，用逗号分隔）</label>
+        <input
+          id="options"
+          maxlength="1000"
+          placeholder="例如 红色，蓝色，绿色"
+        />
+      </div>
+      <p id="modeHint"></p>
+      <label id="allowCloud" hidden
+        ><input type="checkbox" id="taskConsent" /><span></span
+      ></label>
+      <p id="taskError" role="alert"></p>
+      <button class="primary" id="queue">提交后台任务</button>
+    </form>
+  </dialog>
+  <dialog id="jobs">
+    <div class="bar">
+      <h2>任务中心</h2>
+      <button id="checkJobs">刷新</button><button data-dismiss>关闭 ×</button>
+    </div>
+    <p>任务在后台执行，可关闭窗口继续浏览。服务重启后记录会清空。</p>
+    <div id="jobMessage" role="status"></div>
+    <div id="jobList"></div>
   </dialog>
   <script type="module" src="./app.js"></script>
 </html>

@@ -1,5 +1,6 @@
 import { $, node, api, appearance } from "./ui.js";
 import { imports, moves } from "./files.js";
+import { workbench } from "./tasks.js";
 import { conversation } from "./chat.js";
 appearance();
 const results = $("#results"),
@@ -9,7 +10,7 @@ const tabs = {
   papers: ["论文库", "按主题、概念或研究问题检索论文"],
   images: ["图片库", "描述画面，例如「草地上的长颈鹿」"],
   chat: ["文献对话", ""],
-  agent: ["任务助手", "先查论文 Transformer，然后总结第一篇"],
+  agent: ["指令助手", "先查论文 Transformer，然后总结第一篇"],
 };
 let items = [],
   tab = "papers",
@@ -22,6 +23,11 @@ function preview(item) {
   showPage(item.page || 1);
 }
 const showChat = conversation(preview);
+workbench(
+  () => items,
+  () => ({ ...current, page }),
+  preview,
+);
 async function refresh() {
   input.value = "";
   await render("", true);
@@ -50,6 +56,7 @@ function card(item) {
 }
 async function showPage(n) {
   page = n;
+  $("#similar").disabled = $("#vision").disabled = true;
   const file = current;
   $("#prev").disabled = $("#next").disabled = true;
   $("#reader b").textContent = file.name;
@@ -65,6 +72,7 @@ async function showPage(n) {
     const local = URL.createObjectURL(blob);
     $("#full").onload = () => URL.revokeObjectURL(local);
     $("#full").src = local;
+    $("#similar").disabled = $("#vision").disabled = false;
     $("#prev").disabled = n <= 1;
     $("#next").disabled = n >= total;
     $("#reader footer span").textContent = n + " / " + total;
@@ -84,6 +92,7 @@ async function render(query = "", refresh = false) {
   $("#notice").textContent = "";
   $(".hero").hidden = chat;
   $(".tools").hidden = chat;
+  $("#paperActions").hidden = tab !== "papers";
   results.hidden = chat;
   if (chat) {
     if (refresh) items = await api("library");
@@ -153,7 +162,7 @@ async function render(query = "", refresh = false) {
     if (id === revision) $(".tools h2").textContent = e.message;
   }
 }
-for (const button of document.querySelectorAll("nav button"))
+for (const button of document.querySelectorAll("nav [data-tab]"))
   button.onclick = () => {
     $("nav .on").classList.remove("on");
     button.classList.add("on");

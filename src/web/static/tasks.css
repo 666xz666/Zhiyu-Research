@@ -1,0 +1,188 @@
+/* 研究与视觉任务共享入口和结果面板。 */
+#paperActions {
+  margin-left: auto;
+  gap: 8px;
+}
+#jobsOpen {
+  color: var(--brand);
+  white-space: nowrap;
+}
+#taskForm,
+#jobs {
+  overflow-wrap: anywhere;
+}
+#taskForm {
+  width: min(590px, 94%);
+}
+#jobs {
+  width: min(820px, 95%);
+}
+#jobs h2 {
+  margin-right: auto;
+}
+#taskForm label,
+#taskForm select {
+  display: block;
+  margin: 10px 0 6px;
+}
+#taskForm input:not([type="checkbox"]),
+#taskForm select {
+  width: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  padding: 10px;
+  background: var(--canvas);
+}
+#taskForm input[type="checkbox"] {
+  accent-color: var(--brand);
+  flex: none;
+}
+#paperList {
+  max-height: 24vh;
+  overflow: auto;
+  margin: 8px 0;
+  border-bottom: 1px solid var(--edge);
+}
+#paperList label {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+#paperList label:has(:checked) {
+  color: var(--brand);
+  font-weight: 600;
+}
+#modeHint,
+#taskForm #allowCloud,
+#jobs > p {
+  font-size: 14px;
+}
+#queue {
+  width: 100%;
+}
+#taskError,
+.job > p {
+  color: var(--ink);
+}
+.job {
+  padding: 14px 0;
+  border-top: 1px solid var(--edge);
+}
+.job .bar b {
+  margin-right: auto;
+  min-width: 0;
+}
+.job .bar :is(em, button) {
+  white-space: nowrap;
+}
+.job summary {
+  cursor: pointer;
+  color: var(--brand);
+  padding: 6px 0 10px;
+}
+.job article {
+  padding: 14px;
+}
+.matches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.matches button {
+  min-width: 0;
+  padding: 8px;
+  background: var(--canvas);
+}
+.matches img {
+  width: 100%;
+  height: 115px;
+  object-fit: cover;
+  border-radius: 9px;
+}
+.matches span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+.report button {
+  border: 1px solid var(--edge);
+  margin: 3px;
+  font-size: 13px;
+}
+.report button:first-child {
+  background: var(--brand);
+  color: var(--paper);
+}
+.report h4 {
+  font-size: 17px;
+  margin-bottom: 8px;
+}
+.report p {
+  margin: 6px 0;
+  color: var(--ink);
+}
+.report blockquote {
+  font-size: 14px;
+}
+@media (max-width: 1060px) {
+  header .bar {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 5px;
+    padding: 12px 0 8px;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    margin: 6px 0 0;
+  }
+}
+@media (max-width: 660px) {
+  nav button {
+    padding: 6px 3px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  nav {
+    overflow: auto;
+  }
+  .tools {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .tools h2 {
+    width: 100%;
+    margin: 6px 0;
+  }
+  #paperActions {
+    margin-left: 0;
+  }
+  #reset {
+    margin-left: auto;
+  }
+  #reader .bar b {
+    width: 100%;
+  }
+  #reader .bar button,
+  .tools button {
+    padding: 7px;
+    font-size: 13px;
+  }
+  #full {
+    height: 57vh;
+  }
+  .matches {
+    grid-template-columns: 1fr 1fr;
+  }
+  #jobs .bar {
+    gap: 4px;
+  }
+  #jobs button {
+    padding: 7px;
+  }
+}
