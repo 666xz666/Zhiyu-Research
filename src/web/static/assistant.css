@@ -234,3 +234,27 @@
   font-size: 12px;
   margin: 0 0 6px;
 }
+#research {
+  border: 1px solid var(--edge);
+  background: var(--glaze);
+  border-radius: 18px;
+  padding: 16px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+  max-height: 44vh;
+  overflow: auto;
+}
+#research .bar,
+#ask .bar {
+  flex-wrap: wrap;
+}
+#research b {
+  color: var(--brand);
+}
+#research p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+#research summary {
+  cursor: pointer;
+}

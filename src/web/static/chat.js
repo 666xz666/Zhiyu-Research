@@ -1,3 +1,4 @@
+import { research } from "./research.js";
 import { $, api, node } from "./ui.js";
 
 // 会话编号与任务中心的浏览器身份分开，切换对话不会改变任务归属。
@@ -16,12 +17,14 @@ export function conversation(preview, refresh) {
     thread: active,
     provider: archived ? null : "agent",
   });
+  const study = research({ context, busy, message, reply, evidence, list });
   function busy(value) {
     for (const el of [
       $("#newThread"),
       $("#clear"),
       question,
       $("#send"),
+      $("#depthMode"),
       ...document.querySelectorAll("#threads button"),
     ])
       el.disabled = value;
@@ -105,13 +108,15 @@ export function conversation(preview, refresh) {
       if (!rows.length) welcome();
       for (const row of rows) {
         message(row.question, true);
-        reply(row.answer, row.html);
+        study.render(row);
       }
+      await study.restore();
       if (rows.length) thread.lastChild.scrollIntoView({ block: "nearest" });
     } catch (e) {
       message(e.message);
     } finally {
       busy(false);
+      study.draw();
     }
   }
   $("#newThread").onclick = () => open(crypto.randomUUID());
@@ -185,6 +190,8 @@ export function conversation(preview, refresh) {
       progress.textContent = "资料库尚未就绪，请稍后重试";
       return;
     }
+    if (study.pending()) return;
+    if ($("#depthMode").value) return study.execute(text);
     $("#welcome")?.remove();
     busy(true);
     question.value = "";

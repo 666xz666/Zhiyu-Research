@@ -19,6 +19,7 @@ from src.services.library import Library
 from src.services.reading import read, retrieve
 from src.storage.dialogue import Dialogue
 from src.web.markdown import render_answer
+from src.web.research import research_routes
 
 MAX_UPLOAD = 64 * 1024 * 1024
 
@@ -136,6 +137,8 @@ def actions(
             selected.identity() if selected else history_key(body.provider),
         )
 
+    router.include_router(research_routes(dialogue, profile, store, files, lock))
+
     @router.post("/threads")
     def threads(body: Session):
         """按浏览器身份获取当前模型的会话目录。"""
@@ -145,7 +148,10 @@ def actions(
     def history(body: Session):
         """恢复当前会话完整历史。"""
         return [
-            {**row, "html": render_answer(row["answer"])}
+            {
+                **row,
+                "html": render_answer(row.get("report", {}).get("text", row["answer"])),
+            }
             for row in dialogue(body).history()
         ]
 

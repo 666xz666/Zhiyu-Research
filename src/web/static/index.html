@@ -100,6 +100,7 @@
           <button id="clear">清除会话</button>
         </div>
         <div id="thread" aria-live="polite"></div>
+        <section id="research" hidden aria-live="polite"></section>
         <form id="ask">
           <textarea
             id="question"
@@ -113,6 +114,12 @@
             >问题、会话上下文和检索结果会发送至已配置的模型服务，可能计费。</small
           >
           <div class="bar">
+            <select id="depthMode" aria-label="研究模式与模型调用上限">
+              <option value="">普通对话</option>
+              <option value="8">深度调研 · 最多 8 次</option>
+              <option value="16">深度调研 · 最多 16 次</option>
+              <option value="32">深度调研 · 最多 32 次</option>
+            </select>
             <small id="progress" role="status">移动前需确认</small>
             <button type="button" id="stop" hidden>停止</button>
             <button class="primary" id="send">发送 ↑</button>

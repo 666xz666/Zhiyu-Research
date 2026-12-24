@@ -2,6 +2,7 @@
 
 import heapq
 import itertools
+import json
 import re
 import sqlite3
 from contextlib import closing
@@ -37,6 +38,14 @@ class Dialogue:
                 col[1] for col in db.execute("PRAGMA table_info(turns)")
             }:
                 db.execute("ALTER TABLE turns ADD COLUMN turn_id TEXT")
+            # 检查点跟随会话行，清除会话时同步删除，不留下可恢复的副本。
+            columns = {col[1] for col in db.execute("PRAGMA table_info(turns)")}
+            for field in ("research", "revision"):
+                if field not in columns:
+                    db.execute(f"ALTER TABLE turns ADD COLUMN {field} TEXT")
+            db.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS active_research ON turns(name,provider) WHERE revision IS NOT NULL"
+            )
             db.commit()
 
     def recent(self) -> list[dict[str, str]]:
@@ -81,9 +90,13 @@ class Dialogue:
         """按写入顺序恢复所有原始问答。"""
         with closing(sqlite3.connect(self.db)) as db:
             return [
-                {"question": q, "answer": a}
-                for q, a in db.execute(
-                    "SELECT question,answer FROM turns WHERE name=? AND provider=? ORDER BY rowid",
+                {
+                    "question": q,
+                    "answer": a,
+                    **({"report": json.loads(report)} if report else {}),
+                }
+                for q, a, report in db.execute(
+                    "SELECT question,answer,CASE WHEN revision IS NULL THEN research END FROM turns WHERE name=? AND provider=? ORDER BY rowid",
                     self.key,
                 )
             ]
