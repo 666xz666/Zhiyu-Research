@@ -63,3 +63,15 @@ def test_empty_and_insufficient():
     assert stub.sent is None
     source = Evidence(Path("example.pdf"), Passage("some sample text", 1))
     assert read("question", [source], stub) == []
+
+
+def test_extraction_prefers_explanation_over_caption():
+    """相同关键词命中时优先选择正文句子。"""
+    text = (
+        "Figure 1: The Transformer architecture. The Transformer uses attention layers."
+    )
+    source = Evidence(Path("paper.pdf"), Passage(text, 3))
+    assert (
+        read("Transformer 的核心架构是什么？", [source])[0].quote
+        == "The Transformer uses attention layers."
+    )

@@ -138,7 +138,13 @@ def extract(question: str, sources: list[Evidence]) -> list[Claim]:
                 bool(findings.search(sentence))
             )
 
-        chosen = max(choices, key=score)
+        # 同一词可能同时出现在图题和正文，优先用完整正文解释概念。
+        prose = [
+            s
+            for s in choices
+            if not re.match(r"^(?:Figure|Table|Fig\.|图|表)\s*\d", s, re.IGNORECASE)
+        ]
+        chosen = max(prose or choices, key=score)
         if (
             question == SUMMARY
             and len(sources) > 1
