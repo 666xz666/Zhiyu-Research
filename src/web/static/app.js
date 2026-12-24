@@ -1,3 +1,4 @@
+import { desktop } from "./desktop.js";
 import { apiRoot, $, node, api, appearance } from "./ui.js";
 import { imports, moves } from "./files.js";
 import { workbench } from "./tasks.js";
@@ -33,6 +34,7 @@ async function refresh() {
   await render("", true);
 }
 imports(refresh);
+desktop(refresh);
 moves(() => current, refresh);
 function card(item) {
   const button = node("button"),

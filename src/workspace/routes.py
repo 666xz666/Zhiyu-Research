@@ -18,24 +18,34 @@ from src.workspace.models import NAMES
 
 
 class Create(BaseModel):
+    """仅接受资料库显示名称。"""
+
     name: str = Field(min_length=1, max_length=48)
 
 
 class Selection(BaseModel):
+    """已登记的资料库编号。"""
+
     space: str
 
 
 class Folder(Selection):
+    """首次授权票据或已保存来源的序号。"""
+
     ticket: str | None = None
     position: int | None = Field(default=None, ge=0)
 
 
 class ModelAction(BaseModel):
+    """只允许对清单内的模型执行维护。"""
+
     action: Literal["download", "verify", "reset"]
     kind: Literal["bge", "siglip", "ranker"]
 
 
 class Source(BaseModel):
+    """限制可用下载站点。"""
+
     mirror: Literal["auto", "modelscope", "huggingface"]
 
 
@@ -131,7 +141,7 @@ def workspace(
                 raise ValueError("未知资料库")
             config.active = body.space
             manager.save()
-            return {"active":body.space}
+            return {"active": body.space}
 
     @app.post("/api/desktop/pick")
     def pick(body: Selection):

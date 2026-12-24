@@ -15,6 +15,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from src.config import DATA_HOME, INDEX, MODELS
+from src.embeddings.onnx import OnnxEncoder
 from src.web.server import STATIC
 from src.workspace.native import FolderPicker
 from src.workspace.routes import workspace
@@ -34,7 +35,12 @@ class Profile(Preferences):
 
 
 def desktop_app(
-    token: str, assets: Path, home: Path = DATA_HOME, *, choose=None, encoder=None
+    token: str,
+    assets: Path,
+    home: Path = DATA_HOME,
+    *,
+    choose=None,
+    encoder=OnnxEncoder,
 ) -> FastAPI:
     """将完整 API 和静态资源限制在一次启动的随机路径下。
 
@@ -81,7 +87,7 @@ def desktop_app(
         MODELS if home == DATA_HOME else home / "models",
         homepage,
         choose or (lambda _: None),
-        **({"encoder": encoder} if encoder else {}),
+        encoder=encoder,
     )
 
     @app.post("/api/preferences")

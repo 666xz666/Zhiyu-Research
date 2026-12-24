@@ -6,7 +6,10 @@
   <base href="/static/" />
   <link rel="stylesheet" href="./style.css" />
   <link rel="stylesheet" href="./surface.css" />
-  <link rel="stylesheet" href="./tasks.css" />
+  <link rel="stylesheet" href="./tasks.css" /><link
+    rel="stylesheet"
+    href="./desktop.css"
+  />
   <header>
     <div class="wrap bar">
       <strong
@@ -45,6 +48,19 @@
     </div>
   </header>
   <main class="wrap">
+    <div id="desktopBar" class="bar" hidden>
+      <button id="libraryOpen" title="管理和切换资料库">
+        <svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v12H3zM3 11h18" /></svg
+        ><b id="spaceName">默认资料库</b>⌄
+      </button>
+      <span id="shortProgress" role="status"></span>
+      <button id="folderOpen">＋ 索引文件夹</button>
+      <button id="modelsOpen">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 2l10 5v10l-10 5-10-5V7zM2 7l10 5 10-5M12 12v10" /></svg
+        >模型管理
+      </button>
+    </div>
     <section class="hero">
       <div class="sculpture" aria-hidden="true">
         <i></i><i></i><i></i><i></i>
@@ -135,6 +151,7 @@
     />
     <button id="choose">选择文件或拖放到此处</button>
     <p>PDF、JPG、PNG、WebP、BMP、TIFF · 每个文件最多 64 MiB</p>
+    <button id="folderImport" hidden>选择文件夹，直接索引原件 ↗</button>
     <div id="log" role="status"></div>
   </dialog>
   <dialog id="moveBox" class="panel">
@@ -200,6 +217,77 @@
     <p>任务在后台执行，可关闭窗口继续浏览。服务重启后记录会清空。</p>
     <div id="jobMessage" role="status"></div>
     <div id="jobList"></div>
+  </dialog>
+  <dialog id="settings">
+    <div class="bar">
+      <h2>桌面管理</h2>
+      <button data-dismiss>关闭 ×</button>
+    </div>
+    <div class="bar" id="settingsTabs">
+      <button id="librariesTab">资料库</button
+      ><button id="modelsTab">模型管理中心</button>
+    </div>
+    <div id="maintenance" role="status">
+      <p id="operation"></p>
+      <progress hidden></progress>
+    </div>
+    <div id="settingsError" role="alert"></div>
+    <section id="spacesPanel">
+      <div class="bar">
+        <h3>本机资料库</h3>
+        <button id="createSpace">＋ 新建资料库</button>
+      </div>
+      <form id="spaceForm" class="bar" hidden>
+        <input
+          aria-label="新资料库名称"
+          id="spaceInput"
+          placeholder="资料库名称"
+          maxlength="48"
+          required
+        /><button class="primary">创建并切换</button>
+      </form>
+      <div id="spaceList"></div>
+      <div class="bar">
+        <h3>当前库的原路径来源</h3>
+        <button class="primary" id="addFolder">选择文件夹</button>
+      </div>
+      <p>
+        递归索引 PDF
+        和图片，保留原件，不生成副本。移动操作会改变原件路径。文件变动后可重新扫描。
+      </p>
+      <div id="folderList"></div>
+    </section>
+    <section id="modelsPanel" hidden>
+      <div class="bar">
+        <h3>共享模型</h3>
+        <button id="reuseModels" class="primary">复用已有模型</button>
+      </div>
+      <p>
+        可选择 models 总目录或单个模型目录。校验通过后按原路径读取，不复制权重。
+      </p>
+      <div id="modelList"></div>
+      <div class="bar">
+        <label for="mirror">下载源</label
+        ><select id="mirror">
+          <option value="auto">自动 · 优先 ModelScope</option>
+          <option value="modelscope">仅 ModelScope</option>
+          <option value="huggingface">仅 Hugging Face</option>
+        </select>
+      </div>
+      <p id="cachePath"></p>
+    </section>
+  </dialog>
+  <dialog id="indexConfirm" class="panel">
+    <h2>确认原路径索引</h2>
+    <p id="selectedPath"></p>
+    <b id="folderStats"></b>
+    <p>
+      此目录和子目录中的资料会加入当前库，不复制原件。后续移动时会再次确认。缺少模型时会按需下载。
+    </p>
+    <div class="bar">
+      <button data-dismiss autofocus>取消</button
+      ><button id="startIndex" class="primary">开始索引</button>
+    </div>
   </dialog>
   <script type="module" src="./app.js"></script>
 </html>

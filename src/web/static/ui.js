@@ -1,5 +1,11 @@
 // 所有请求从同一入口发出，桌面壳仅需加载本地同源页面。
-export const apiRoot = new URL("api/", window.location.href).href;
+const space = document.documentElement.dataset.space;
+const hostRoot = new URL("api/", window.location.href).href;
+// 固定请求所属库，切换时完整重载，旧的在途请求不会落到新库。
+export const apiRoot =
+  space && space !== "default"
+    ? new URL("spaces/" + space + "/api/", window.location.href).href
+    : hostRoot;
 export const $ = (selector) => document.querySelector(selector);
 export function node(tag, value) {
   const el = document.createElement(tag);
@@ -9,7 +15,8 @@ export function node(tag, value) {
 export async function api(url, body) {
   const file = body instanceof File;
   const response = await fetch(
-    apiRoot + url,
+    (url === "preferences" || url.startsWith("desktop") ? hostRoot : apiRoot) +
+      url,
     body === undefined
       ? {}
       : {

@@ -1,0 +1,135 @@
+/* 桌面专有工具与浏览器共享材质、主题令牌。 */
+#desktopBar {
+  margin: 18px 0 14px;
+  gap: 8px;
+}
+#desktopBar:not([hidden]) + .hero {
+  margin-top: 0;
+}
+#desktopBar button,
+#folderImport,
+#settings button:not(.primary) {
+  color: var(--brand);
+  font-weight: 550;
+}
+#desktopBar button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid var(--edge);
+  background: var(--glaze);
+  border-radius: 24px;
+  padding: 8px 16px;
+}
+#desktopBar button:hover,
+#settings button:not(.primary):hover {
+  background: var(--wash);
+}
+#desktopBar svg {
+  width: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+}
+#spaceName {
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#folderOpen {
+  margin-left: auto;
+}
+#shortProgress {
+  font-size: 13px;
+  color: var(--muted);
+}
+#settings {
+  width: min(760px, 95%);
+  padding: 25px 30px;
+  overflow-wrap: anywhere;
+}
+#settings h2,
+#settings h3 {
+  margin: 8px auto 8px 0;
+}
+#settings h3 {
+  font-size: 17px;
+}
+#settingsTabs {
+  margin: 10px 0 16px;
+  border-bottom: 1px solid var(--edge);
+  gap: 8px;
+  padding: 0 0 12px;
+}
+#settingsTabs button {
+  border-radius: 19px;
+}
+#settings section > .bar {
+  margin: 15px 0 10px;
+  justify-content: space-between;
+}
+#settings p {
+  font-size: 14px;
+  margin: 5px 0 10px;
+}
+#spaceInput {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+.settingRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--canvas);
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+  padding: 14px 16px;
+  margin-bottom: 9px;
+}
+.settingRow > div {
+  margin-right: auto;
+  min-width: 0;
+}
+#settings .settingRow p {
+  margin: 3px 0 0;
+}
+.settingRow em,
+.settingRow button {
+  white-space: nowrap;
+}
+.settingRow small {
+  display: block;
+  color: var(--muted);
+  background: none;
+  margin: 3px 0 0;
+  padding: 0;
+  font-size: 12px;
+}
+#maintenance progress {
+  width: 100%;
+  accent-color: var(--brand);
+}
+#settingsError {
+  color: var(--brand);
+  font-weight: bold;
+}
+#indexConfirm .bar {
+  justify-content: flex-end;
+}
+@media (max-width: 800px) {
+  #desktopBar {
+    flex-wrap: wrap;
+  }
+  #desktopBar button {
+    padding: 8px 10px;
+  }
+  #settings {
+    padding: 15px;
+  }
+  .settingRow {
+    flex-wrap: wrap;
+  }
+}

@@ -12,7 +12,11 @@ fn main() {
             let home = std::env::var_os("MULTIMODAL_HOME")
                 .map(std::path::PathBuf::from)
                 .unwrap_or(app.path().app_data_dir()?);
-            let (service, url) = backend::Backend::launch(app.handle().clone(),&app.path().resource_dir()?, &home)?;
+            let (service, url) = backend::Backend::launch(
+                app.handle().clone(),
+                &app.path().resource_dir()?,
+                &home,
+            )?;
             let allowed = url.clone();
             let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
                 .title("知屿 · 本地知识库")
