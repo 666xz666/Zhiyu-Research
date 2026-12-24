@@ -73,6 +73,21 @@ python main.py summarize data/papers/1706.03762.pdf --llm deepseek
 
 指定 `--llm deepseek` 或 `--deepseek` 会发送问题或摘要指令，以及最多六段、每段最多 1000 个字符的原文。片段可能含敏感信息，调用可能计费。请求不附加本地文件路径，模型仅接收编号。返回结果逐条校验编号及原文子串，再由本地程序关联文件和页码。该校验只能确认引文存在，不能验证推理正确性。摘要基于所选片段，长文档的细节可能遗漏。
 
+### 多轮问答和研究报告
+
+```bash
+python main.py ask "Transformer 的核心机制是什么？" --session reading
+python main.py ask "它如何处理位置？" --session reading
+python main.py clear_session reading
+python main.py summarize data/papers/1706.03762.pdf --structured
+python main.py compare data/papers/1512.03385.pdf data/papers/1706.03762.pdf --focus "架构差异"
+python main.py review "视觉注意力" --mode hybrid --output review.md
+```
+
+指定会话后，索引目录下的 dialogue.sqlite3 按会话名和提供方明文保存最近三轮。检索拼接最近两次提问，云端会收到同一提供方最近三轮的问题和答案摘要，每轮分别限制为 500 和 600 字符。清除命令删除该名称下所有提供方的记录。
+
+对比接受 2 至 6 篇不同论文。综述按主题检索最多 6 篇。离线报告按关键词归类原句，指定 `--llm deepseek` 后模型根据主题或对比维度生成分栏论点。报告可指定 `--output` 写入新的 Markdown 文件，摘要指定输出时自动使用结构化模式。
+
 ### 单篇与批量归档
 
 归档会移动文件。以下示例先创建独立测试目录，在副本上操作。

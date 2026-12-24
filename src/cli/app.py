@@ -10,6 +10,7 @@ import typer
 from rich.console import Console
 from rich.progress import track
 
+from src.cli.reports import report
 from src.config import IMAGES, INDEX, PAPERS
 from src.embeddings.onnx import OnnxEncoder
 from src.llm import create_provider
@@ -20,7 +21,9 @@ from src.retrieval.search import Mode, Search
 from src.services.library import Library
 from src.services.organizer import LocalClassifier, Organizer, parse_topics
 from src.services.reading import SUMMARY, Evidence, read, retrieve, select_sections
+from src.services.research import comparison
 from src.services.topics import TopicClassifier
+from src.storage.dialogue import Dialogue
 from src.storage.index import Index
 
 app = typer.Typer(
@@ -231,13 +234,19 @@ ReadingCloud = Annotated[
 ]
 
 
-def show_reading(question: str, sources: list[Evidence], provider: str | None) -> None:
+def show_reading(
+    question: str,
+    sources: list[Evidence],
+    provider: str | None,
+    dialogue: Dialogue | None = None,
+) -> None:
     """呈现带出处的生成结论或本地摘录。
 
     Args:
         question: 问题或摘要指令。
         sources: 允许引用的本地片段。
         provider: 显式选择的模型名称。
+        dialogue: 可选的隔离会话。
     Returns:
         无，结果写入终端。
     """
@@ -246,13 +255,15 @@ def show_reading(question: str, sources: list[Evidence], provider: str | None) -
         return
     try:
         model = create_provider(provider) if provider is not None else None
-        claims = read(question, sources, model)
+        claims = read(question, sources, model, dialogue.recent() if dialogue else None)
     except (ValueError, LLMError) as exc:
         err.print(str(exc))
         raise typer.Exit(1) from None
     if not claims:
         typer.echo("现有证据不足以回答")
         return
+    if dialogue:
+        dialogue.append(question, " ".join(c.text or c.quote for c in claims))
     typer.echo("生成结果与原文引用" if model else "本地原文摘录")
     for i, claim in enumerate(claims, 1):
         typer.echo(f"[{i}] {claim.source.path}  第 {claim.source.passage.page} 页")
@@ -264,6 +275,7 @@ def show_reading(question: str, sources: list[Evidence], provider: str | None) -
 @app.command("ask")
 def ask(
     question: str,
+    session: str | None = None,
     top_k: Annotated[int, typer.Option("-k", "--top-k", min=1, max=6)] = 3,
     mode: Mode = Mode.DENSE,
     llm: Provider = None,
@@ -273,13 +285,21 @@ def ask(
     if not question.strip() or len(question) > 1000:
         raise typer.BadParameter("问题长度须为 1 至 1000 个字符")
     provider = provider_name(llm, deepseek)
-    sources = retrieve(Search(library(False)), question, top_k, mode)
-    show_reading(question, sources, provider)
+    try:
+        dialogue = Dialogue(INDEX, session, provider) if session is not None else None
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    history = dialogue.recent() if dialogue else []
+    query = " ".join([question] + [r["question"][:150] for r in history[-2:][::-1]])
+    sources = retrieve(Search(library(False)), query, top_k, mode)
+    show_reading(question, sources, provider, dialogue)
 
 
 @app.command("summarize")
 def summarize(
     path: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+    structured: bool = False,
+    output: Path | None = None,
     llm: Provider = None,
     deepseek: ReadingCloud = False,
 ) -> None:
@@ -292,4 +312,46 @@ def summarize(
     except (ValueError, RuntimeError, OSError) as exc:
         err.print(f"论文解析失败 {exc}")
         raise typer.Exit(1) from None
-    show_reading(SUMMARY, sources, provider)
+    if structured or output:
+        report("summary", SUMMARY, sources, provider, output)
+    else:
+        show_reading(SUMMARY, sources, provider)
+
+
+@app.command("clear_session")
+def clear_session(session: str) -> None:
+    """清除本地指定会话在所有模型下的历史。"""
+    Dialogue(INDEX, session, None).clear()
+    typer.echo("会话已清除")
+
+
+@app.command("compare")
+def compare(
+    paths: list[Path],
+    focus: str = "研究问题、方法、实验和局限",
+    llm: Provider = None,
+    deepseek: ReadingCloud = False,
+    output: Path | None = None,
+) -> None:
+    """按指定维度比较二至六篇本地论文。"""
+    try:
+        sources = comparison(paths)
+    except (ValueError, RuntimeError, OSError) as exc:
+        raise typer.BadParameter(str(exc)) from None
+    report("compare", focus, sources, provider_name(llm, deepseek), output)
+
+
+@app.command("review")
+def review(
+    topic: str,
+    top_k: Annotated[int, typer.Option("-k", "--top-k", min=2, max=6)] = 5,
+    mode: Mode = Mode.HYBRID,
+    llm: Provider = None,
+    deepseek: ReadingCloud = False,
+    output: Path | None = None,
+) -> None:
+    """按主题检索论文并整理综述，可选输出到新的 Markdown 文件。"""
+    if not topic.strip() or len(topic) > 1000:
+        raise typer.BadParameter("主题长度须为 1 至 1000 个字符")
+    sources = retrieve(Search(library(False)), topic, top_k, mode)
+    report("review", topic, sources, provider_name(llm, deepseek), output)

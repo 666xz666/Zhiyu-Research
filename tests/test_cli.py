@@ -251,3 +251,58 @@ def test_reading_commands(tmp_path, run, monkeypatch):
     answer = run("ask", "vision", "--llm", "example")
     assert "视觉模型" in answer and str(source) in answer and "第 1 页" in answer
     run("ask", "vision", "--top-k", 7, code=2)
+
+
+def test_research_workflow(tmp_path, run):
+    """验证报告、独立会话、重复文件及输出保护。"""
+    from src.storage.dialogue import Dialogue
+
+    a = paper(tmp_path / "a.pdf", "We propose a vision model for red objects.")
+    b = paper(tmp_path / "b.pdf", "We achieve higher accuracy on vision tasks.")
+    run("index_papers", tmp_path)
+    run("ask", "vision", "--session", "demo")
+    local = Dialogue(tmp_path / "db", "demo", None)
+    other = Dialogue(tmp_path / "db", "demo", "other")
+    assert local.recent() and not other.recent()
+    for i in range(4):
+        other.append(str(i), "result")
+    assert [r["question"] for r in other.recent()] == ["1", "2", "3"]
+    run("clear_session", "demo")
+    assert not local.recent() and not other.recent()
+    out = tmp_path / "report.md"
+    run("compare", a, b, "--output", out)
+    assert all(p.name in out.read_text() for p in (a, b))
+    run("compare", a, b, "--output", out, code=2)
+    run("compare", a, a, code=2)
+    assert "论文摘要" in run("summarize", a, "--structured")
+    assert "文献综述" in run("review", "vision")
+
+
+def test_report_validation(tmp_path):
+    """拒绝不在输入证据中的引文。"""
+    from src.llm.base import Completion, LLMError
+    from src.services.research import analyze, comparison
+
+    class Stub:
+        def generate(self, system, data, max_tokens):
+            assert str(tmp_path) not in str(data)
+            return Completion(
+                {
+                    "points": [
+                        {
+                            "section": "方法差异",
+                            "text": "结论",
+                            "refs": [{"id": 1, "quote": "invalid quotation"}],
+                        }
+                    ]
+                }
+            )
+
+    sources = comparison(
+        [
+            paper(tmp_path / f"{i}.pdf", f"We introduce method number {i}.")
+            for i in range(2)
+        ]
+    )
+    with pytest.raises(LLMError, match="原文核验"):
+        analyze("compare", "方法", sources, Stub())
