@@ -78,7 +78,7 @@ python main.py index_papers tmp/inbox
 
 ### DeepSeek 云端分类
 
-仅 `add_paper` 和 `organize_papers` 的 `--deepseek` 选项启用云端。每篇论文发送候选主题和首个非空文本块（最多 1000 个字符，可能含作者、邮箱等信息）。请求不附加文件路径、PDF 原件或图片。**预览也会发送文本并可能产生费用。** 保密材料应使用默认本地模式。
+归档与评测均需显式传入 `--deepseek` 才启用云端。每篇论文发送候选主题和首个非空文本块（最多 1000 个字符，可能含作者、邮箱等信息）。请求不附加文件路径、PDF 原件或图片。**预览也会发送文本并可能产生费用。** 保密材料应使用默认本地模式。
 
 凭据优先读取进程环境变量 `DEEPSEEK_API_KEY`，其次读取 `MULTIMODAL_KEY_FILE` 指向的文件，默认路径为 `~/Documents/Notes/Private/apikey_llm.txt`。文件按三行一组存储，依次为 `[deepseek]`、`https://api.deepseek.com/v1` 和密钥。POSIX 系统须由当前用户持有文件，建议权限为 `600`。设置 `DEEPSEEK_PROFILE=deepseek-2` 可选择备用分组。密钥文件应保存在仓库外，密钥值不得写入命令行参数或项目配置。
 
@@ -99,9 +99,29 @@ python main.py organize_papers tmp/inbox --topics "CV,NLP,RL" --deepseek --dry-r
 | src/embeddings | ONNX Runtime CPU 推理、BGE-M3 文本编码和 SigLIP 2 Base 图文编码 |
 | src/storage | Chroma 持久化向量索引及内置 SQLite 元数据 |
 | src/retrieval | BM25、RRF、多语言交叉编码器和图片提示模板 |
+| src/evaluation | 语料校验、分类和检索评测、离线复算 |
 | src/services | 增量导入、文件级去重、主题分类与移动 |
 
 分类采用论文开头最多三个文本块与候选主题的向量相似度，默认单标签。交叉领域论文和主题不匹配的论文仍会选择最接近的候选项，适合先预览。扫描件需先做 OCR。切换模型或分块策略时应更换集合名并重新导入，以免混用不同向量空间。
+
+## 自动化评测
+
+评测使用 [论文清单](benchmarks/papers.tsv) 中的 50 个 arXiv ID、手工编写的问题与单标签，以及 [COCO 类别表](benchmarks/images.tsv) 和原始 YOLO 标注。目录下的论文应命名为 `<arXiv ID>.pdf`，评测前需导入完整语料。程序校验文件路径、分块数量和 SHA-256，拒绝混入其他文件或使用过期索引。
+
+```bash
+python main.py index_papers data/papers
+python main.py index_images data/coco128/images/train2017
+python -m src.evaluation --output tmp/eval
+python -m src.evaluation.verify tmp/eval
+```
+
+`--data` 可指定同时包含 `papers/` 和 `coco128/` 的目录。自有资料库与参考语料混用时，可在导入与评测前统一设置 `MULTIMODAL_INDEX` 指向独立目录。所有检索策略使用同一批文件。结果包含逐样本 JSONL 与 `summary.json`，按开发集、测试集和全集分组。
+
+```bash
+python -m src.evaluation --output tmp/eval --deepseek
+```
+
+云端对比最多提交 50 次分类请求，按 API 用量计费。同一输出目录按论文 ID 和文件内容复用已成功的分类预测，失败样本再次运行时重试。更改模型、主题、分类提示词或测量延迟时应使用全新的输出目录。检索每次重新执行。离线核验可直接读取已提交的评测明细，不调用云端。
 
 ## 测试
 
@@ -110,4 +130,4 @@ uv run pytest -q
 uv run ruff check main.py src tests
 ```
 
-离线集成测试使用确定性编码器与临时索引目录，覆盖六条命令、重复导入、损坏文件、路径安全和归档回滚。模型效果需使用真实样本单独验证。
+离线集成测试使用确定性编码器与临时索引目录，覆盖索引维护、检索融合、重复导入、损坏文件、路径安全、归档回滚、计费和指标计算。模型效果需使用真实样本单独验证。

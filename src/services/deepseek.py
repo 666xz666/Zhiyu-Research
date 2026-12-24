@@ -18,6 +18,7 @@ class DeepSeekClassifier:
     def __init__(self, topics: list[str]) -> None:
         self.topics = topics
         self._key = deepseek_key()
+        self.usage: dict[str, int] = {}
 
     def classify(self, source: Path) -> str:
         """从 PDF 提取首块文字，网络或格式错误时中止该文件的移动。"""
@@ -25,6 +26,7 @@ class DeepSeekClassifier:
 
     def choose(self, excerpt: str) -> str:
         """要求模型以 JSON 返回从零开始的编号，拒绝越界、布尔值及额外字段。"""
+        self.usage = {}
         data = {"topics": self.topics, "excerpt": excerpt[:1000]}
         payload = {
             "model": MODEL,
@@ -53,7 +55,20 @@ class DeepSeekClassifier:
         if response.status_code != 200:
             raise RuntimeError(f"DeepSeek 请求失败（HTTP {response.status_code}）")
         try:
-            choice = response.json()["choices"][0]
+            body = response.json()
+            choice = body["choices"][0]
+            # 仅保留计量字段，避免评测日志携带提示词、摘要或鉴权信息。
+            usage = body.get("usage") or {}
+            self.usage = {
+                k: usage[k]
+                for k in (
+                    "prompt_tokens",
+                    "completion_tokens",
+                    "prompt_cache_hit_tokens",
+                    "prompt_cache_miss_tokens",
+                )
+                if type(usage.get(k)) is int
+            }
             result = json.loads(choice["message"]["content"])
             number = result["index"]
             if (

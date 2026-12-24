@@ -1,0 +1,50 @@
+1512.03385	dev	CV	残差连接如何缓解深层网络的退化？
+2010.11929	dev	CV	将图像切成16乘16的块作为序列输入分类器
+1506.02640	dev	CV	将实时目标检测表述为一次回归预测
+2005.12872	test	CV	哪篇工作把物体检测看成集合预测并采用二分图匹配？
+1703.06870	test	CV	如何在区域检测器中增加并行的实例掩码分支？
+2111.06377	test	CV	遮掉四分之三图像块再用非对称编码器解码器重建
+2304.07193	test	CV	DINOv2 怎样通过构建精选数据集学习通用特征？
+2508.10104	test	CV	Gram anchoring for preserving dense visual features during long training
+2304.02643	test	CV	最早提出可提示分割并发布 SA-1B 数据集的工作
+2511.16719	test	CV	如何用概念提示在视频中分割并跟踪所有匹配实例？
+1706.03762	dev	NLP	完全依靠注意力取代循环网络进行机器翻译
+1810.04805	dev	NLP	掩码语言建模与下一句预测的双向预训练
+2005.14165	test	NLP	哪个1750亿参数模型展示了不更新权重的上下文少样本学习？
+1908.10084	dev	NLP	用孪生网络计算句子语义相似度
+2004.04906	test	NLP	双编码器如何借助批内负样本为开放域问答召回段落？
+2005.11401	test	NLP	RAG-Sequence 和 RAG-Token 对潜在文档的边缘化有何区别？
+2407.21783	test	NLP	Which open model family includes a 405B parameter dense transformer?
+2501.12948	test	NLP	哪篇工作通过 R1-Zero 展示了无监督微调起点的推理涌现？
+2505.09388	test	NLP	Qwen3 如何在同一模型中切换思考与非思考模式？
+2606.19348	test	NLP	DeepSeek 第四代模型如何降低百万上下文的计算开销？
+2103.00020	dev	Multimodal	用网页图文对的自然语言监督实现零样本分类
+2201.12086	dev	Multimodal	借助字幕生成器和过滤器清洗网络图文对
+2301.12597	test	Multimodal	在冻结图像编码器和大语言模型之间训练 Q-Former
+2204.14198	test	Multimodal	Perceiver resampler with gated cross attention for interleaved visual few shot learning
+2304.08485	dev	Multimodal	利用 GPT-4 生成视觉指令微调数据
+2303.15343	test	Multimodal	图文预训练如何用逐对二元损失替代全局 softmax？
+2311.06242	test	Multimodal	哪种统一视觉模型通过 FLD-5B 学习描述定位和分割？
+2303.08774	test	Multimodal	带图像输入的 GPT-4 在模拟律师资格考试表现如何？
+2502.14786	test	Multimodal	第二代 SigLIP 如何改善多语言定位和稠密特征？
+2511.21631	test	Multimodal	Qwen3-VL 如何通过 DeepStack 注入多层视觉特征？
+1312.6114	test	Generative	潜变量生成模型如何通过重参数化估计变分下界？
+1406.2661	test	Generative	生成器与判别器进行极小极大博弈的原始工作
+2006.11239	test	Generative	哪篇 DDPM 论文把去噪分数匹配与扩散生成联系起来？
+2010.02502	test	Generative	用非马尔可夫过程加速已训练扩散模型的确定性采样
+2112.10752	test	Generative	在压缩潜空间中结合交叉注意力生成高分辨率图像
+2212.09748	test	Generative	DiT 用什么架构替代扩散模型的 U-Net？
+2210.02747	test	Generative	Simulation free training of continuous normalizing flows using conditional probability paths
+2209.03003	test	Generative	如何利用 reflow 让分布之间的传输轨迹变直？
+2503.20314	test	Generative	万相视频生成模型如何设计时空压缩自编码器？
+2607.19064	test	Generative	哪篇论文介绍 Mage-Flow 原生分辨率图像生成与编辑？
+1312.5602	dev	RL	用经验回放和深度 Q 网络从像素学习街机游戏
+1707.06347	dev	RL	裁剪策略概率比的近端策略优化
+1801.01290	dev	RL	最大熵框架下的离策略随机演员评论家算法
+1803.10122	test	RL	在学习到的梦境环境中训练赛车控制器
+2307.15818	test	Embodied	如何把来自互联网的视觉语言知识迁移到 RT-2 机器人控制？
+2406.09246	test	Embodied	开源七十亿参数机器人操作模型如何用 LoRA 微调？
+2410.24164	test	Embodied	通用机器人控制中通过流匹配生成连续动作块的 π0 模型
+2506.09985	test	Embodied	第二代 V-JEPA 如何在没有奖励的条件下进行机器人规划？
+2603.14482	test	Embodied	V-JEPA 2.1 怎样增强视频自监督模型的稠密表示？
+2605.30280	test	Embodied	哪篇工作统一了 Qwen 在不同环境和机器人形态上的动作建模？
