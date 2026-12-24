@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="782" viewBox="0 0 1200 782" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">知屿 · 多模态研究助手系统架构</title>
+  <desc id="desc">命令行、Web 和桌面端共用本地资料库。论文和图片分别编码检索，研究助手按计划调用工具，核对证据，生成带页码的报告。Chroma 和 SQLite 在本地保存索引与任务，模型服务通过适配器接入。</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1">
+      <stop stop-color="#092d34"/><stop offset=".52" stop-color="#0b1a2b"/><stop offset="1" stop-color="#142342"/>
+    </linearGradient>
+    <linearGradient id="focus" x2=".85" y2="1">
+      <stop stop-color="#104349"/><stop offset="1" stop-color="#102539"/>
+    </linearGradient>
+    <linearGradient id="ring" x2=".8" y2="1">
+      <stop stop-color="#c9fa89"/><stop offset=".52" stop-color="#58e4ce"/><stop offset="1" stop-color="#75bcff"/>
+    </linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#addee9" opacity=".15"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1 9 5 1 9" fill="none" stroke="#74daca" stroke-width="1.6"/>
+    </marker>
+    <g id="wave" fill="none" stroke="#80d3cb" stroke-width="1.2">
+      <path d="M-30 -50C777 -40 760 78 879 78S1007 -36 1130 10S1194 100 1260 114"/>
+    </g>
+    <style>
+      text{font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill:#f0fbff;font-size:22px}
+      .headline{font-size:35px;font-weight:700}
+      .tag{font:600 16px ui-monospace,Menlo,monospace;letter-spacing:2px;fill:#87dcca}
+      .h{font-size:26px;font-weight:650}
+      .sub{font-size:19px;fill:#b3cbd9}
+      .mint{fill:#80efd5}
+      .blue{fill:#9bceff}
+      .line{stroke:#375469;stroke-width:1.4;fill:none}
+      .icon{stroke:currentColor;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+      .flow{fill:none;stroke:#74daca;stroke-width:2.5;marker-end:url(#arrow)}
+      .panel{fill:#11283b;stroke:#355568;stroke-width:1.5}
+    </style>
+  </defs>
+  <rect width="1200" height="782" rx="30" fill="url(#bg)"/>
+  <rect width="1200" height="782" rx="30" fill="url(#grid)"/>
+  <g opacity=".15" transform="translate(-60 8)">
+    <use href="#wave"/><use href="#wave" y="7"/><use href="#wave" y="14"/><use href="#wave" y="21"/>
+    <use href="#wave" y="28"/><use href="#wave" y="35"/><use href="#wave" y="42"/><use href="#wave" y="49"/>
+  </g>
+  <!-- 标识与应用入口 -->
+  <g transform="translate(42 33) scale(1.85)">
+    <rect width="36" height="36" rx="10" fill="#10665c"/>
+    <path d="M7 10l10 4v14L7 24zm12 4l10-4v14l-10 4z" fill="#fff"/>
+    <circle cx="18" cy="8" r="3" fill="#cbeb90"/>
+  </g>
+  <text x="130" y="61" class="headline">知屿 · 多模态研究助手</text>
+  <text x="132" y="94" class="tag">ZHIYU RESEARCH   /   SYSTEM ARCHITECTURE</text>
+  <g transform="translate(42 134)">
+    <rect width="1116" height="78" rx="18" fill="#163343" stroke="#395968"/>
+    <path class="line" d="M372 18V60M744 18V60"/>
+    <g class="icon" color="#7ce5d0">
+      <path d="M70 30l9 9-9 9m15 0h11"/>
+      <rect x="441" y="24" width="36" height="30" rx="5"/><path d="M441 33h36m-29-5h1m5 0h1"/>
+      <rect x="806" y="23" width="38" height="27" rx="4"/><path d="M825 50v7m-11 0h22"/>
+    </g>
+    <text x="113" y="47">命令行 <tspan class="sub"> / Typer</tspan></text>
+    <text x="494" y="47">Web 工作台 <tspan class="sub"> / FastAPI</tspan></text>
+    <text x="862" y="47">桌面客户端 <tspan class="sub"> / Tauri</tspan></text>
+  </g>
+  <path d="M201 212v22h798v-22M600 212v22" fill="none" stroke="#74daca" stroke-width="2"/>
+  <path class="flow" d="M201 234v16"/><path class="flow" d="M600 234v16"/>
+  <path class="flow" d="M999 256v-21"/>
+  <g fill="#74daca"><circle cx="201" cy="234" r="4"/><circle cx="600" cy="234" r="4"/><circle cx="999" cy="234" r="4"/></g>
+  <!-- 本地资料、工具循环、研究成果 -->
+  <rect x="42" y="256" width="318" height="360" rx="22" class="panel"/>
+  <rect x="410" y="256" width="380" height="360" rx="22" fill="url(#focus)" stroke="#55b9ac" stroke-width="2"/>
+  <rect x="840" y="256" width="318" height="360" rx="22" class="panel"/>
+  <path class="flow" marker-start="url(#arrow)" d="M368 436h34"/>
+  <path class="flow" d="M796 436h35"/>
+  <text x="68" y="294" class="tag">01   /   RETRIEVAL</text>
+  <text x="68" y="332" class="h">本地多模态检索</text>
+  <path class="line" d="M68 355H334M68 482H334"/>
+  <g class="icon" color="#80efd5">
+    <path d="M70 382h16l8 8v21H70zm16 0v9h8m-18 6h11m-11 7h8"/>
+    <rect x="68" y="512" width="28" height="25" rx="4"/>
+    <circle cx="88" cy="519" r="2"/><path d="M69 533l9-10 8 8 4-4 6 6"/>
+  </g>
+  <text x="110" y="404">PDF 解析与分块</text>
+  <text x="68" y="438" class="sub">BGE-M3 + BM25</text>
+  <text x="68" y="466" class="sub">RRF 融合 · 可选精排</text>
+  <text x="110" y="533">图文联合编码</text>
+  <text x="68" y="575" class="sub">SigLIP 2 · 文搜图 / 图搜图</text>
+  <g text-anchor="middle">
+    <text x="600" y="294" class="tag">02   /   AGENT LOOP</text>
+    <text x="600" y="332" class="h">研究助手</text>
+    <circle cx="600" cy="468" r="96" stroke="#41757c" fill="none" stroke-dasharray="2 7" stroke-width="2"/>
+    <path d="M615 387A83 83 0 0 1 681 453M681 483A83 83 0 0 1 615 549M585 549A83 83 0 0 1 519 483M519 453A83 83 0 0 1 585 387" fill="none" stroke="url(#ring)" stroke-width="3.5"/>
+    <path d="M673 445l9 11 6-13M623 541l-11 9 13 6M527 491l-9-11-6 13M577 395l11-9-13-6" fill="none" stroke="#95edce" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="600" cy="468" r="58" fill="#173f48" stroke="#41757c"/>
+    <text x="600" y="462" class="mint">任务</text><text x="600" y="491" class="mint">上下文</text>
+    <text x="600" y="372">规划</text><text x="734" y="476">调用</text>
+    <text x="600" y="587">取证</text><text x="465" y="476">调整</text>
+  </g>
+  <text x="866" y="294" class="tag blue">03   /   OUTPUT</text>
+  <text x="866" y="332" class="h">研究成果</text>
+  <path class="line" d="M866 355H1132"/>
+  <g class="icon" color="#9bceff">
+    <path d="M868 385h11v18h-11zm17 0h11v18h-11zM868 394h11m6 0h11"/>
+    <path d="M868 482h6l5-12 6 20 5-8h7"/>
+    <path d="M870 556h23v28h-23zm6 8h11m-11 6h11m-11 6h7"/>
+  </g>
+  <text x="913" y="402">多篇论文对比</text><text x="913" y="433" class="sub">分栏证据与页码定位</text>
+  <text x="913" y="486">主题综述</text><text x="913" y="517" class="sub">跨文献归纳与引用</text>
+  <text x="913" y="570">深度调研报告</text><text x="913" y="601" class="sub">阶段结论 · Markdown</text>
+  <!-- 本机持久化与可配置的模型服务 -->
+  <path class="flow" marker-start="url(#arrow)" d="M201 624v33"/>
+  <path class="flow" marker-start="url(#arrow)" d="M500 624v33"/>
+  <path class="flow" marker-start="url(#arrow)" stroke-dasharray="5 4" d="M700 624v33"/>
+  <rect class="panel" x="42" y="665" width="548" height="91" rx="17"/>
+  <rect x="610" y="665" width="548" height="91" rx="17" fill="#182c44" stroke="#7391b2" stroke-dasharray="6 5"/>
+  <g class="icon" color="#80efd5">
+    <ellipse cx="89" cy="698" rx="17" ry="7"/><path d="M72 698v25c0 10 34 10 34 0v-25M72 710c0 10 34 10 34 0"/>
+  </g>
+  <text x="132" y="701" class="mint">本地存储</text>
+  <text x="132" y="733" class="sub">Chroma 向量索引 · SQLite 会话与检查点</text>
+  <g class="icon" color="#9bceff">
+    <path d="M649 700l-10 10 10 10m17-20 10 10-10 10m-5-25-8 30"/>
+  </g>
+  <text x="700" y="701" class="blue">模型服务 API</text>
+  <text x="700" y="733" class="sub">文本 / 视觉适配器 · 按配置发送问题与证据</text>
+</svg>
