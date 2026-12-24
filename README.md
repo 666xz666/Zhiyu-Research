@@ -1,6 +1,6 @@
 # 本地多模态文献与图像助手
 
-命令行工具支持 PDF 语义检索、按主题归档和自然语言搜图。模型和索引保存在本机，推理阶段无需上传文献或图片。
+命令行工具支持 PDF 语义检索、按主题归档和自然语言搜图。模型和索引保存在本机。默认在本地推理，单篇和批量归档可显式启用 DeepSeek 云端分类。
 
 ## 环境准备
 
@@ -49,6 +49,19 @@ python main.py index_papers tmp/inbox
 ```
 
 单篇命令在源文件所在目录归档，批量命令统一归入指定根目录的主题子目录。同名文件自动追加数字。已索引论文移动时同步更新路径，未索引论文需执行导入命令。批量操作遇到文件错误会继续处理其他文件，最终以非零状态退出。
+
+### DeepSeek 云端分类
+
+仅 `add_paper` 和 `organize_papers` 的 `--deepseek` 选项启用云端。每篇论文发送候选主题和首个非空文本块（最多 1000 个字符，可能含作者、邮箱等信息）。请求不附加文件路径、PDF 原件或图片。**预览也会发送文本并可能产生费用。** 保密材料应使用默认本地模式。
+
+凭据优先读取进程环境变量 `DEEPSEEK_API_KEY`，其次读取 `MULTIMODAL_KEY_FILE` 指向的文件，默认路径为 `~/Documents/Notes/Private/apikey_llm.txt`。文件按三行一组存储，依次为 `[deepseek]`、`https://api.deepseek.com/v1` 和密钥。POSIX 系统须由当前用户持有文件，建议权限为 `600`。设置 `DEEPSEEK_PROFILE=deepseek-2` 可选择备用分组。密钥文件应保存在仓库外，密钥值不得写入命令行参数或项目配置。
+
+```bash
+python main.py add_paper data/papers/1706.03762.pdf --topics "CV,NLP,RL" --deepseek --dry-run
+python main.py organize_papers tmp/inbox --topics "CV,NLP,RL" --deepseek --dry-run
+```
+
+分类使用 `deepseek-flash`，仅访问固定的 DeepSeek 官方 HTTPS 接口，禁止重定向。响应只能选择本地候选主题编号。请求失败或编号非法时保留对应源文件，不自动切换凭据。移除 `--dry-run` 才执行移动。
 
 ## 技术结构
 

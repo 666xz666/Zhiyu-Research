@@ -3,6 +3,7 @@
 from itertools import islice
 from pathlib import Path
 from shutil import copyfileobj, copystat
+from typing import Protocol
 
 import numpy as np
 
@@ -77,12 +78,17 @@ def move_file(source: Path, target: Path) -> None:
         raise
 
 
-class Organizer:
+class Classifier(Protocol):
+    """分类器只负责选择候选主题，不具备文件操作权限。"""
+
+    def classify(self, source: Path) -> str: ...
+
+
+class LocalClassifier:
     """复用主题向量，根据论文开头的标题和摘要选择最相似的主题。"""
 
-    def __init__(self, encoder: Encoder, index: Index, topics: list[str]) -> None:
+    def __init__(self, encoder: Encoder, topics: list[str]) -> None:
         self.encoder = encoder
-        self.index = index
         self.topics = topics
         labels = [f"Research paper on {ALIASES.get(t.lower(), t)}" for t in topics]
         self.vectors = encoder.texts(labels)
@@ -93,9 +99,20 @@ class Organizer:
         scores = self.encoder.texts(chunks) @ self.vectors.T
         return self.topics[int(np.argmax(scores[0] + scores.mean(axis=0)))]
 
+
+class Organizer:
+    """统一处理本地及云端分类后的文件操作。"""
+
+    def __init__(self, classifier: Classifier, index: Index, topics: list[str]) -> None:
+        self.classifier = classifier
+        self.index = index
+        self.topics = topics
+
     def organize(self, source: Path, root: Path, dry_run: bool) -> Path:
         """预览或执行移动。更新索引失败时尝试恢复源文件。"""
-        topic = self.classify(source)
+        topic = self.classifier.classify(source)
+        if topic not in self.topics:
+            raise ValueError("分类结果不在候选主题中")
         # 单篇导入只在源文件所在目录内操作，避免重复嵌套同名主题。
         if source.parent == root and root.name == topic:
             return source

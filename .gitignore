@@ -34,3 +34,6 @@ dist/
 .DS_Store
 .idea/
 .vscode/
+
+# Private API credentials
+apikey_llm.txt

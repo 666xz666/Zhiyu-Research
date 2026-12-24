@@ -10,8 +10,9 @@ from rich.console import Console
 from src.config import IMAGES, INDEX, PAPERS
 from src.embeddings.onnx import OnnxEncoder
 from src.parsers.files import scan
+from src.services.deepseek import DeepSeekClassifier
 from src.services.library import Library
-from src.services.organizer import Organizer, parse_topics
+from src.services.organizer import LocalClassifier, Organizer, parse_topics
 from src.storage.index import Index
 
 app = typer.Typer(
@@ -23,6 +24,13 @@ Directory = Annotated[
 ]
 Topics = Annotated[str, typer.Option("--topics", help="逗号分隔的主题，如 CV,NLP,RL")]
 Limit = Annotated[int, typer.Option("--top-k", "-k", min=1)]
+Cloud = Annotated[
+    bool,
+    typer.Option(
+        "--deepseek",
+        help="将主题与论文开头最多 1000 字符发送至 DeepSeek，预览也会调用计费 API",
+    ),
+]
 Preview = Annotated[bool, typer.Option("--dry-run", help="仅预览，不移动文件")]
 
 
@@ -65,7 +73,9 @@ def index_images(dir_path: Directory) -> None:
     ingest(dir_path, True)
 
 
-def organize(files: list[Path], root: Path, topics: str, dry_run: bool) -> None:
+def organize(
+    files: list[Path], root: Path, topics: str, dry_run: bool, deepseek: bool
+) -> None:
     """对文件快照执行统一分类，批次内复用主题向量。"""
     try:
         labels = parse_topics(topics)
@@ -74,7 +84,16 @@ def organize(files: list[Path], root: Path, topics: str, dry_run: bool) -> None:
     if not files:
         typer.echo("未找到 PDF")
         return
-    organizer = Organizer(OnnxEncoder(), Index(INDEX, PAPERS), labels)
+    try:
+        classifier = (
+            DeepSeekClassifier(labels)
+            if deepseek
+            else LocalClassifier(OnnxEncoder(), labels)
+        )
+    except ValueError as exc:
+        err.print(str(exc))
+        raise typer.Exit(1) from None
+    organizer = Organizer(classifier, Index(INDEX, PAPERS), labels)
     prefix = "预览 → " if dry_run else "→ "
     batch(files, lambda p: prefix + str(organizer.organize(p, root, dry_run)))
 
@@ -84,21 +103,25 @@ def add_paper(
     path: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
     topics: Topics,
     dry_run: Preview = False,
+    deepseek: Cloud = False,
 ) -> None:
     """分类并移动单篇 PDF 至同级主题目录。"""
     if path.is_symlink() or path.suffix.lower() != ".pdf":
         raise typer.BadParameter("需要普通 PDF 文件")
     source = path.resolve()
     root = source.parent
-    organize([source], root, topics, dry_run)
+    organize([source], root, topics, dry_run, deepseek)
 
 
 @app.command("organize_papers")
 def organize_papers(
-    dir_path: Directory, topics: Topics, dry_run: Preview = False
+    dir_path: Directory,
+    topics: Topics,
+    dry_run: Preview = False,
+    deepseek: Cloud = False,
 ) -> None:
     """递归分类并归档到指定目录下的主题子目录。"""
-    organize(scan(dir_path), dir_path, topics, dry_run)
+    organize(scan(dir_path), dir_path, topics, dry_run, deepseek)
 
 
 def search(query: str, top_k: int, images: bool, files_only: bool) -> None:
