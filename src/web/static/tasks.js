@@ -1,5 +1,6 @@
+import { planner } from "./study.js";
 // 任务表单仅选择处理方式，具体模型由后端配置。
-import { $, node } from "./ui.js";
+import { $ } from "./ui.js";
 import { jobCenter } from "./jobs.js";
 
 export function workbench(items, selection, current, preview) {
@@ -8,50 +9,16 @@ export function workbench(items, selection, current, preview) {
     engine = $("#engine"),
     prompt = $("#taskPrompt"),
     choices = $("#options");
-  const selected = new Set();
+  const study = planner(items, selection, preview);
   let kind, source;
-  function papers() {
-    const query = $("#filterPapers").value.toLowerCase();
-    const list = $("#paperList");
-    list.replaceChildren();
-    const update = () => {
-      $("#picked").textContent =
-        "已选 " + selected.size + " 篇 · 选择 2 至 6 篇论文";
-    };
-    update();
-    for (const item of items()) {
-      if (
-        item.images ||
-        !(item.title + " " + item.name).toLowerCase().includes(query)
-      )
-        continue;
-      const label = node("label"),
-        box = node("input");
-      box.type = "checkbox";
-      box.checked = selected.has(item.id);
-      box.onchange = () => {
-        if (box.checked && selected.size >= 6) {
-          box.checked = false;
-          $("#taskError").textContent = "最多选择六篇";
-          return;
-        }
-        if (box.checked) selected.add(item.id);
-        else selected.delete(item.id);
-        $("#taskError").textContent = "";
-        update();
-      };
-      label.append(box, node("span", item.title + " · " + item.name));
-      list.append(label);
-    }
-    if (!list.children.length) list.append(node("p", "没有匹配的论文。"));
-  }
   function mode() {
+    if (kind !== "vision") study.estimate();
     const cloud = Boolean(engine.value),
       vision = kind === "vision";
     $("#allowCloud").hidden = !cloud;
     $("#allowCloud").textContent = vision
       ? "模型服务将收到问题和当前图片或整页 PDF 渲染图，可能计费。"
-      : "模型服务将收到研究问题及最多六段论文原文，每段最多 1000 字符，可能计费。";
+      : "模型服务会分批接收研究问题和选中论文的原文，每段最多 1000 字符。跨批综合可能重复发送代表片段，按实际调用计费。";
     $("#alternatives").hidden = cloud || !vision;
     choices.required = vision && !cloud;
     $("#modeHint").textContent = vision
@@ -65,13 +32,9 @@ export function workbench(items, selection, current, preview) {
   function begin(task) {
     kind = task;
     source = kind === "vision" ? current() : null;
-    selected.clear();
-    if (task === "compare")
-      for (const id of selection().slice(0, 6)) selected.add(id);
     $("#submitTask").reset();
     $("#taskError").textContent = "";
-    $("#papersPick").hidden = task !== "compare";
-    if (task === "compare") papers();
+
     $("#taskTitle").textContent = {
       vision: "图像问答",
       compare: "论文对比",
@@ -85,7 +48,7 @@ export function workbench(items, selection, current, preview) {
           : "")
       : task === "compare"
         ? "对比维度"
-        : "综述主题 · 混合检索前五篇论文";
+        : "综述主题";
     prompt.placeholder = source ? "画面中有什么？" : "例如 视觉注意力机制";
     prompt.value =
       task === "compare"
@@ -95,8 +58,9 @@ export function workbench(items, selection, current, preview) {
           : "";
     mode();
     panel.showModal();
+    study.begin(kind);
   }
-  $("#filterPapers").oninput = papers;
+
   engine.onchange = mode;
   for (const key of ["compare", "review", "vision"])
     $("#" + key).onclick = () => begin(key);
@@ -113,15 +77,11 @@ export function workbench(items, selection, current, preview) {
   };
   $("#submitTask").onsubmit = async (e) => {
     e.preventDefault();
-    if (kind === "compare" && selected.size < 2) {
-      $("#taskError").textContent = "请至少选择两篇论文";
-      return;
-    }
     $("#queue").disabled = true;
     try {
       await submit({
         kind,
-        ids: source ? [source.id] : [...selected],
+        ...(source ? { ids: [source.id] } : study.payload(kind)),
         page: source?.page || 1,
         text: prompt.value.trim(),
         choices: engine.value ? "" : choices.value,

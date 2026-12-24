@@ -258,17 +258,77 @@
       <button data-dismiss>关闭 ×</button>
     </div>
     <form id="submitTask">
-      <div id="papersPick" hidden>
-        <label for="filterPapers" id="picked">选择 2 至 6 篇论文</label>
-        <input
-          id="filterPapers"
-          placeholder="按标题或文件名筛选"
-          type="search"
-        />
-        <div id="paperList"></div>
-      </div>
       <label id="promptLabel" for="taskPrompt"></label>
       <input id="taskPrompt" maxlength="1000" required />
+      <div id="papersPick" hidden>
+        <div class="browseBar">
+          <select id="scope" aria-label="文献范围">
+            <option value="auto">智能推荐</option>
+            <option value="top">指定数量</option>
+            <option value="manual">手动选择</option>
+            <option value="all">全部论文</option>
+          </select>
+          <input
+            type="number"
+            id="topCount"
+            aria-label="候选数量"
+            min="1"
+            value="10"
+            hidden
+          />
+          <button type="button" id="recommend">预览候选</button>
+        </div>
+        <div class="browseBar">
+          <input
+            id="filterPapers"
+            placeholder="筛选标题、作者或文件名"
+            type="search"
+          /><button type="button" id="clearCandidates">清空</button>
+        </div>
+        <div id="paperList"></div>
+        <label for="depth">分析深度</label>
+        <select id="depth">
+          <option value="quick" data-size="1">快速 · 主题片段</option>
+          <option value="standard" data-size="3" selected>标准 · 多章节</option>
+          <option value="deep" data-size="6">
+            深入 · 全文检索补充章节证据
+          </option>
+        </select>
+        <details id="budgetOptions" hidden>
+          <summary>模型窗口与单价（可选）</summary>
+          <label
+            >上下文窗口 · tokens<input
+              id="windowSize"
+              type="number"
+              min="8192"
+              max="2000000"
+              value="32768"
+              required
+          /></label>
+          <div class="browseBar">
+            <label
+              >输入单价 / 百万 tokens<input
+                type="number"
+                min="0"
+                max="1000000"
+                step="any"
+                id="inputRate"
+            /></label>
+            <label
+              >输出单价 / 百万 tokens<input
+                type="number"
+                min="0"
+                max="1000000"
+                step="any"
+                id="outputRate"
+            /></label>
+          </div>
+          <small
+            >按完整窗口估算，单位与填写的单价一致。实际用量由服务端返回。</small
+          >
+        </details>
+        <strong id="picked" role="status"></strong>
+      </div>
       <label for="engine">处理方式</label>
       <select id="engine">
         <option value="">本地处理</option>
@@ -291,9 +351,19 @@
   <dialog id="jobs">
     <div class="bar">
       <h2>任务中心</h2>
-      <button id="checkJobs">刷新</button><button data-dismiss>关闭 ×</button>
+      <button id="liveJobs">任务</button
+      ><button id="savedReports">报告库</button
+      ><button id="checkJobs">刷新</button><button data-dismiss>关闭 ×</button>
     </div>
-    <p>任务在后台执行，可关闭窗口继续浏览。服务重启后记录会清空。</p>
+    <p>
+      任务在后台执行，可关闭窗口继续浏览。研究报告独立保存，重启后可从报告库查看。
+    </p>
+    <input
+      type="search"
+      id="reportQuery"
+      placeholder="搜索报告标题和内容"
+      hidden
+    />
     <div id="jobMessage" role="status"></div>
     <div id="jobList"></div>
   </dialog>

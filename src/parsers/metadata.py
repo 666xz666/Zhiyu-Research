@@ -98,7 +98,7 @@ def describe(path: Path) -> dict[str, str]:
     year = re.search(
         r"(?:©|Copyright|Published in)\s*(?:\(c\)\s*)?((?:19|20)\d{2})",
         body[:2500],
-        re.I,
+        re.IGNORECASE,
     )
     venue = re.search(
         r"(?im)^(?:published in|venue|journal)\s*[:：]\s*([^\n]{2,140})", body[:2500]

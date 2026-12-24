@@ -80,7 +80,7 @@ def create_app(
     records = Records(db)
     tools = registry(store)
 
-    app.include_router(tasks(store, files, lock, jobs))
+    app.include_router(tasks(store, files, lock, jobs, records))
     app.include_router(actions(store, files, lock, root, db))
 
     @app.exception_handler(ValueError)

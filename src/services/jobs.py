@@ -1,12 +1,25 @@
 """进程内有界任务队列。单工作线程限制本地推理峰值，不依赖 Web 框架。"""
 
 from collections.abc import Callable
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import CancelledError, Future, ThreadPoolExecutor
 from dataclasses import dataclass
-from threading import Lock
+from threading import Event, Lock
 from uuid import uuid4
 
 from src.llm.base import LLMError
+
+
+class Progress:
+    """运行任务在下一处检查点响应取消，不中断正在写入的文件。"""
+
+    def __init__(self):
+        self.label = "准备分析"
+        self.stop = Event()
+
+    def __call__(self, label: str):
+        if self.stop.is_set():
+            raise CancelledError()
+        self.label = label
 
 
 @dataclass(frozen=True)
@@ -16,10 +29,16 @@ class Job:
     owner: str
     title: str
     future: Future
+    progress: Progress | None = None
+    request: dict | None = None
 
     def view(self, key: str) -> dict:
         """转换为客户端状态，隐藏内部异常和堆栈。"""
         state = {"id": key, "title": self.title}
+        if self.progress:
+            state["progress"] = self.progress.label
+        if self.request:
+            state["request"] = self.request
         if self.future.cancelled():
             return dict(**state, status="cancelled")
         if not self.future.done():
@@ -27,6 +46,8 @@ class Job:
                 **state, status="running" if self.future.running() else "queued"
             )
         error = self.future.exception()
+        if isinstance(error, CancelledError):
+            return dict(**state, status="cancelled")
         if error is None:
             return dict(**state, status="done", result=self.future.result())
         detail = (
@@ -49,13 +70,22 @@ class Jobs:
         self.lock = Lock()
         self.entries: dict[str, Job] = {}
 
-    def submit(self, owner: str, title: str, work: Callable[[], dict]) -> str:
+    def submit(
+        self,
+        owner: str,
+        title: str,
+        work: Callable[[], dict],
+        progress: Progress | None = None,
+        request: dict | None = None,
+    ) -> str:
         """注册无参任务并立即返回编号。
 
         Args:
             owner: 会话标识。
             title: 本地显示名。
             work: 已校验参数的工作函数。
+            progress: 可取消的分析进度。
+            request: 供用户重新提交的参数。
         Returns:
             本次提交的随机编号。
         """
@@ -68,7 +98,9 @@ class Jobs:
                     raise ValueError("队列已满，请稍后重试")
                 del self.entries[old]
             key = uuid4().hex
-            self.entries[key] = Job(owner, title, self.pool.submit(work))
+            self.entries[key] = Job(
+                owner, title, self.pool.submit(work), progress, request
+            )
             return key
 
     def list_for(self, owner: str) -> list[dict]:
@@ -88,6 +120,10 @@ class Jobs:
                 return False
             if job.future.done():
                 del self.entries[key]
+                return True
+            if job.future.running() and job.progress:
+                job.progress.stop.set()
+                job.progress.label = "等待当前步骤结束"
                 return True
             return job.future.cancel()
 
