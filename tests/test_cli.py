@@ -228,3 +228,26 @@ def test_custom_classifier_provider(tmp_path, run, monkeypatch):
     )
     run("add_paper", path, "--topics", "CV,NLP", "--llm", "unknown", code=1)
     assert path.exists()
+
+
+def test_reading_commands(tmp_path, run, monkeypatch):
+    """未建库的 PDF 可直接摘要，问答使用同一可替换模型接口。"""
+    from src.llm import PROVIDERS
+    from src.llm.base import Completion
+
+    class Custom:
+        def generate(self, system, data, max_tokens):
+            return Completion(
+                {"claims": [{"id": 1, "text": "视觉模型", "quote": "computer vision"}]}
+            )
+
+    monkeypatch.setitem(PROVIDERS, "example", Custom)
+    source = paper(tmp_path / "example.pdf", "We propose a computer vision model.")
+    assert "computer vision" in run("summarize", source)
+    assert "视觉模型" in run("summarize", source, "--llm", "example")
+    assert "没有可用证据" in run("ask", "vision")
+    run("index_papers", tmp_path)
+    assert "本地原文摘录" in run("ask", "vision")
+    answer = run("ask", "vision", "--llm", "example")
+    assert "视觉模型" in answer and str(source) in answer and "第 1 页" in answer
+    run("ask", "vision", "--top-k", 7, code=2)

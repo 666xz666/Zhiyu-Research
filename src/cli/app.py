@@ -13,11 +13,13 @@ from rich.progress import track
 from src.config import IMAGES, INDEX, PAPERS
 from src.embeddings.onnx import OnnxEncoder
 from src.llm import create_provider
+from src.llm.base import LLMError
 from src.parsers.files import scan
 from src.retrieval.images import photo_prompt
 from src.retrieval.search import Mode, Search
 from src.services.library import Library
 from src.services.organizer import LocalClassifier, Organizer, parse_topics
+from src.services.reading import SUMMARY, Evidence, read, retrieve, select_sections
 from src.services.topics import TopicClassifier
 from src.storage.index import Index
 
@@ -218,3 +220,76 @@ def search_image(
     if photo and query.strip():
         query = photo_prompt(query)
     search(query, top_k, True, files_only)
+
+
+ReadingCloud = Annotated[
+    bool,
+    typer.Option(
+        "--deepseek",
+        help="将问题和最多 6 段各 1000 字符的原文提交 DeepSeek 生成回答，可能计费",
+    ),
+]
+
+
+def show_reading(question: str, sources: list[Evidence], provider: str | None) -> None:
+    """呈现带出处的生成结论或本地摘录。
+
+    Args:
+        question: 问题或摘要指令。
+        sources: 允许引用的本地片段。
+        provider: 显式选择的模型名称。
+    Returns:
+        无，结果写入终端。
+    """
+    if not sources:
+        typer.echo("没有可用证据，请检查论文索引与检索条件")
+        return
+    try:
+        model = create_provider(provider) if provider is not None else None
+        claims = read(question, sources, model)
+    except (ValueError, LLMError) as exc:
+        err.print(str(exc))
+        raise typer.Exit(1) from None
+    if not claims:
+        typer.echo("现有证据不足以回答")
+        return
+    typer.echo("生成结果与原文引用" if model else "本地原文摘录")
+    for i, claim in enumerate(claims, 1):
+        typer.echo(f"[{i}] {claim.source.path}  第 {claim.source.passage.page} 页")
+        if claim.text:
+            typer.echo(claim.text)
+        typer.echo(f"  {claim.quote}")
+
+
+@app.command("ask")
+def ask(
+    question: str,
+    top_k: Annotated[int, typer.Option("-k", "--top-k", min=1, max=6)] = 3,
+    mode: Mode = Mode.DENSE,
+    llm: Provider = None,
+    deepseek: ReadingCloud = False,
+) -> None:
+    """检索论文并提取证据，指定 --llm 后生成带原文引用的回答。"""
+    if not question.strip() or len(question) > 1000:
+        raise typer.BadParameter("问题长度须为 1 至 1000 个字符")
+    provider = provider_name(llm, deepseek)
+    sources = retrieve(Search(library(False)), question, top_k, mode)
+    show_reading(question, sources, provider)
+
+
+@app.command("summarize")
+def summarize(
+    path: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+    llm: Provider = None,
+    deepseek: ReadingCloud = False,
+) -> None:
+    """按章节抽取单篇论文要点，可选生成带引用摘要，无需预先建库。"""
+    if path.is_symlink() or path.suffix.lower() != ".pdf":
+        raise typer.BadParameter("需要普通 PDF 文件")
+    provider = provider_name(llm, deepseek)
+    try:
+        sources = select_sections(path.resolve())
+    except (ValueError, RuntimeError, OSError) as exc:
+        err.print(f"论文解析失败 {exc}")
+        raise typer.Exit(1) from None
+    show_reading(SUMMARY, sources, provider)
