@@ -126,6 +126,8 @@ python main.py organize_papers tmp/inbox --topics "CV,NLP,RL" --deepseek --dry-r
 
 ## 自动化评测
 
+[评测报告](docs/evaluation.md)包含检索消融、图像双语对照、主题分类与资源消耗。运行 `python -m src.evaluation.verify benchmarks/results` 可离线复核[逐条结果](benchmarks/results/)。
+
 评测使用 [论文清单](benchmarks/papers.tsv) 中的 50 个 arXiv ID、手工编写的问题与单标签，以及 [COCO 类别表](benchmarks/images.tsv) 和原始 YOLO 标注。目录下的论文应命名为 `<arXiv ID>.pdf`，评测前需导入完整语料。程序校验文件路径、分块数量和 SHA-256，拒绝混入其他文件或使用过期索引。
 
 ```bash
