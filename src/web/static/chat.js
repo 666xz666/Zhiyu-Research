@@ -35,6 +35,16 @@ export function conversation(preview, refresh) {
     thread.append(row);
     return row;
   }
+  // 仅插入后端受限 Markdown 渲染器生成的片段，问题、工具输出和路径始终按文本显示。
+  function reply(text, html) {
+    const row = message("");
+    const content = node("div");
+    content.className = "markdown";
+    if (html) content.innerHTML = html;
+    else content.textContent = text;
+    row.append(content);
+    return row;
+  }
   function welcome() {
     const box = node("div");
     box.id = "welcome";
@@ -93,7 +103,7 @@ export function conversation(preview, refresh) {
       if (!rows.length) welcome();
       for (const row of rows) {
         message(row.question, true);
-        message(row.answer);
+        reply(row.answer, row.html);
       }
       if (rows.length) thread.lastChild.scrollIntoView({ block: "nearest" });
     } catch (e) {
@@ -182,6 +192,12 @@ export function conversation(preview, refresh) {
     stop.hidden = false;
     stop.disabled = false;
     $("#send").hidden = true;
+    // 每轮独立分组，更新进度时保留用户手动展开的状态。
+    const trace = node("details"),
+      caption = node("summary");
+    trace.className = "trace";
+    trace.append(caption);
+    let count = 0;
     let url = "assistant",
       body = { ...context(), text, consent: consent.checked };
     try {
@@ -203,7 +219,7 @@ export function conversation(preview, refresh) {
           break;
         }
         if (event.done) {
-          evidence(message(event.text + "\n"), event.items);
+          evidence(reply(event.text, event.html), event.items);
           break;
         }
         const details = node("details");
@@ -218,8 +234,11 @@ export function conversation(preview, refresh) {
           ),
         );
         evidence(details, event.items);
-        thread.append(details);
-        details.scrollIntoView({ block: "nearest" });
+        if (!count) thread.append(trace);
+        trace.append(details);
+        count++;
+        caption.textContent = "检索过程 · " + count + " 步 · " + event.label;
+        if (!trace.open) trace.scrollIntoView({ block: "nearest" });
         url = "assistant/" + event.next;
         body = {};
       }
@@ -229,6 +248,7 @@ export function conversation(preview, refresh) {
       question.value = text;
       await list().catch(() => {});
     } finally {
+      if (count) caption.textContent = "检索过程 · " + count + " 步";
       busy(false);
       consent.checked = false;
       stop.hidden = true;

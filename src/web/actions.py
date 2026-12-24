@@ -17,6 +17,7 @@ from src.services.files import Move, import_copy
 from src.services.library import Library
 from src.services.reading import read, retrieve
 from src.storage.dialogue import Dialogue
+from src.web.markdown import render_answer
 
 MAX_UPLOAD = 64 * 1024 * 1024
 
@@ -134,7 +135,10 @@ def actions(
     @router.post("/history")
     def history(body: Session):
         """恢复当前会话完整历史。"""
-        return dialogue(body).history()
+        return [
+            {**row, "html": render_answer(row["answer"])}
+            for row in dialogue(body).history()
+        ]
 
     @router.post("/clear")
     def clear(body: Session):
@@ -153,6 +157,7 @@ def actions(
             event["done"] = True
             session.complete(turn, "已提出移动建议，实际操作需单独确认。")
         elif event.get("done"):
+            event["html"] = render_answer(event["text"])
             session.complete(
                 turn,
                 event["text"]

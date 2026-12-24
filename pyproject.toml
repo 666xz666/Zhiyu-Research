@@ -5,6 +5,7 @@ requires-python = ">=3.11,<3.13"
 dependencies = [
   "typer>=0.16,<1",
   "rich>=13",
+  "markdown-it-py>=4,<5",
   "pymupdf>=1.25,<2",
   "pillow>=11",
   "numpy>=1.26,<3",

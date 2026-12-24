@@ -154,3 +154,50 @@ def test_model_context_and_restore(tmp_path, monkeypatch):
         history = c.post("/api/history", json=body).json()
         assert len(history) == 8 and all(len(t["answer"]) == 2000 for t in history)
         assert not c.post("/api/threads", json={**body, "session": str(uuid4())}).json()
+
+
+def test_markdown_reply(tmp_path, monkeypatch):
+    """即时和历史回复使用一致的排版，原文可恢复且不加载外部资源。"""
+    text = """## 对比
+
+| 模型 | 结果 |
+| --- | --- |
+| **A** | 89 |
+
+```python
+print(1)
+```
+
+<script>alert(1)</script> ![外部](https://example.org/x)
+[本机](/api/library) [网页](https://example.org) [危险](javascript:alert(1))
+"""
+
+    class Model:
+        def generate(self, *args):
+            return Completion({"tool": "finish", "args": {"text": text}})
+
+    monkeypatch.setitem(PROVIDERS, "stub", Model)
+    body = {
+        "session": str(uuid4()),
+        "provider": "stub",
+        "consent": True,
+        "text": "对比",
+    }
+    with TestClient(
+        create_app(lambda _: None, db=tmp_path),
+        base_url="http://127.0.0.1",
+        headers={"X-Zhiyu": "workspace"},
+    ) as c:
+        event = c.post("/api/assistant", json=body).json()
+        row = c.post("/api/history", json=body).json()[0]
+        assert event["text"] == row["answer"] == text.strip()
+        html = event["html"]
+        assert html == row["html"]
+        assert all(
+            tag in html
+            for tag in ("<h2>", "<strong>", "<table>", "<pre>", "&lt;script&gt;")
+        )
+        assert not any(
+            tag in html for tag in ("<img", "<script", 'href="/', 'href="javascript:')
+        )
+        assert 'rel="noopener noreferrer"' in html
