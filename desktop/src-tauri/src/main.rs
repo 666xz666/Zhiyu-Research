@@ -1,6 +1,7 @@
 //! 桌面壳只管理窗口和服务生命周期，不向网页开放原生系统命令。
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod backend;
+mod folders;
 use std::sync::Mutex;
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
@@ -11,7 +12,7 @@ fn main() {
             let home = std::env::var_os("MULTIMODAL_HOME")
                 .map(std::path::PathBuf::from)
                 .unwrap_or(app.path().app_data_dir()?);
-            let (service, url) = backend::Backend::launch(&app.path().resource_dir()?, &home)?;
+            let (service, url) = backend::Backend::launch(app.handle().clone(),&app.path().resource_dir()?, &home)?;
             let allowed = url.clone();
             let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
                 .title("知屿 · 本地知识库")

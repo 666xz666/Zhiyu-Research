@@ -41,7 +41,12 @@ def session(path: Path) -> "InferenceSession":
 class OnnxEncoder:
     """封装 BGE-M3 文本编码和 SigLIP 2 图文双塔编码。"""
 
-    def __init__(self, images: bool = False) -> None:
+    def __init__(self, images: bool = False, resolve=asset) -> None:
+        """Args:
+        images: 是否使用图文编码。
+        resolve: 从受管缓存或外部已校验目录解析权重。
+        """
+        self.resolve = resolve
         self.kind = "siglip" if images else "bge"
 
     @cached_property
@@ -49,7 +54,7 @@ class OnnxEncoder:
         """SigLIP 2 固定填充至 64 位，BGE 按当前批次最长序列填充。"""
         from tokenizers import Tokenizer
 
-        tok = Tokenizer.from_file(str(asset(self.kind, "tokenizer.json")))
+        tok = Tokenizer.from_file(str(self.resolve(self.kind, "tokenizer.json")))
         sig = self.kind == "siglip"
         tok.enable_truncation(max_length=64 if sig else 512)
         tok.enable_padding(
@@ -67,12 +72,12 @@ class OnnxEncoder:
             if self.kind == "siglip"
             else "model_quantized.onnx"
         )
-        return session(asset(self.kind, name))
+        return session(self.resolve(self.kind, name))
 
     @cached_property
     def vision(self) -> "InferenceSession":
         """首次导入图片时初始化视觉模型。"""
-        return session(asset("siglip", "vision_model_quantized.onnx"))
+        return session(self.resolve("siglip", "vision_model_quantized.onnx"))
 
     def texts(self, texts: list[str]) -> np.ndarray:
         """批量编码文本，BGE 使用 CLS，SigLIP 使用投影后的文本向量。"""

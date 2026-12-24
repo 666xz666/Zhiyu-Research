@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -63,9 +64,30 @@ def verify(path: Path, digest: str) -> None:
 @lru_cache
 def asset(kind: str, name: str) -> Path:
     """优先读取本地缓存，其次使用 ModelScope 镜像和固定版本原站。"""
+    return obtain(MODELS, kind, name)
+
+
+def obtain(
+    root: Path,
+    kind: str,
+    name: str,
+    source: str = "auto",
+    progress: Callable[[int, int], None] | None = None,
+) -> Path:
+    """获取并核验单个固定版本文件，下载完成前不覆盖目标。
+
+    Args:
+        root: 受管模型目录。
+        kind: 模型标识。
+        name: 清单中的文件名。
+        source: 自动、镜像或原站。
+        progress: 接收已下载和总字节数，无长度时总数为零。
+    Returns:
+        已验证的文件路径。
+    """
     import httpx
 
-    path = MODELS / kind / name
+    path = root / kind / name
     digest = DIGESTS[kind, name]
     if path.is_file():
         verify(path, digest)
@@ -79,6 +101,8 @@ def asset(kind: str, name: str) -> Path:
         f"https://modelscope.cn/models/{repo}/resolve/master/{filename}",
         f"{endpoint}/{repo}/resolve/{revision}/{filename}",
     ]
+    if source != "auto":
+        urls = [urls[{"modelscope": 0, "huggingface": 1}[source]]]
     path.parent.mkdir(parents=True, exist_ok=True)
     errors = []
     for url in urls:
@@ -92,9 +116,12 @@ def asset(kind: str, name: str) -> Path:
                 "GET", url, follow_redirects=True, timeout=90
             ) as response:
                 response.raise_for_status()
+                size = int(response.headers.get("Content-Length", 0))
                 with temp.open("wb") as output:
                     for chunk in response.iter_bytes():
                         output.write(chunk)
+                        if progress:
+                            progress(output.tell(), size)
             verify(temp, digest)
             temp.replace(path)
             return path

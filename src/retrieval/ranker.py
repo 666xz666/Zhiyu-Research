@@ -11,10 +11,10 @@ from src.storage.index import Hit
 class CrossEncoder:
     """基于多语言 mMARCO MiniLM 的 ONNX 精排器。"""
 
-    def __init__(self) -> None:
+    def __init__(self, resolve=asset) -> None:
         """加载量化参数，分词器自动构造句对特殊符号。"""
-        self.model = session(asset("ranker", "model_qint8_arm64.onnx"))
-        self.tokenizer = Tokenizer.from_file(str(asset("ranker", "tokenizer.json")))
+        self.model = session(resolve("ranker", "model_qint8_arm64.onnx"))
+        self.tokenizer = Tokenizer.from_file(str(resolve("ranker", "tokenizer.json")))
         self.tokenizer.enable_padding(
             pad_token="<pad>", pad_id=self.tokenizer.token_to_id("<pad>")
         )

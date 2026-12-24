@@ -61,11 +61,17 @@ def create_app(
         try:
             yield
         finally:
+            for close in app.state.cleanup:
+                close()
             jobs.shutdown()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     store = lru_cache(maxsize=2)(library)
     lock = RLock()
+    app.state.cleanup = []
+    app.state.jobs = jobs
+    app.state.store = store
+    app.state.index_lock = lock
     files = {}
     tools = registry(store)
 

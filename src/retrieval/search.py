@@ -58,7 +58,8 @@ class Search:
     @cached_property
     def ranker(self) -> CrossEncoder:
         """仅在精排模式加载交叉编码器。"""
-        return CrossEncoder()
+        resolve = getattr(self.library.encoder, "resolve", None)
+        return CrossEncoder(resolve) if resolve else CrossEncoder()
 
     def search(self, query: str, limit: int, mode: Mode) -> list[Hit]:
         """统一检索入口，稠密和词法基线均独立运行。

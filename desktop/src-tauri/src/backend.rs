@@ -10,11 +10,11 @@ use std::{
 };
 use tauri::Url;
 
-pub struct Backend(Child);
+pub struct Backend(Child, crate::folders::Input);
 
 impl Backend {
     /// 从应用资源目录启动服务，校验握手地址并等待 HTTP 就绪。
-    pub fn launch(resources: &Path, home: &Path) -> io::Result<(Self, Url)> {
+    pub fn launch(app: tauri::AppHandle, resources: &Path, home: &Path) -> io::Result<(Self, Url)> {
         let executable = resources
             .join("backend")
             .join(format!("zhiyu-service{}", std::env::consts::EXE_SUFFIX));
@@ -30,7 +30,9 @@ impl Backend {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x08000000);
         }
-        let mut backend = Self(command.spawn()?);
+        let mut child = command.spawn()?;
+        let input = std::sync::Arc::new(std::sync::Mutex::new(child.stdin.take()));
+        let mut backend = Self(child, input.clone());
         let stdout = backend.0.stdout.take().unwrap();
         let (tx, rx) = mpsc::channel();
         thread::spawn(move || {
@@ -39,8 +41,7 @@ impl Backend {
             if reader.read_line(&mut line).is_ok() {
                 let _ = tx.send(line);
             }
-            // 后续标准输出仅排空，避免第三方依赖阻塞管道。
-            let _ = io::copy(&mut reader, &mut io::sink());
+            crate::folders::listen(reader, input, app);
         });
         let line = rx
             .recv_timeout(Duration::from_secs(60))
@@ -102,7 +103,7 @@ fn ready(addr: SocketAddr, base: &str) -> bool {
 impl Drop for Backend {
     /// 优先通知正常退出，长时间无响应时仅终止本应用启动的子进程。
     fn drop(&mut self) {
-        drop(self.0.stdin.take());
+        drop(self.1.lock().unwrap().take());
         for _ in 0..60 {
             if let Ok(Some(_)) = self.0.try_wait() {
                 return;

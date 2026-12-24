@@ -14,9 +14,10 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from src.config import DATA_HOME
-from src.services.library import open_library
-from src.web.server import STATIC, create_app
+from src.config import DATA_HOME, INDEX, MODELS
+from src.web.server import STATIC
+from src.workspace.native import FolderPicker
+from src.workspace.routes import workspace
 
 
 class Preferences(BaseModel):
@@ -32,13 +33,17 @@ class Profile(Preferences):
     session: UUID = Field(default_factory=uuid4)
 
 
-def desktop_app(token: str, assets: Path, home: Path = DATA_HOME) -> FastAPI:
+def desktop_app(
+    token: str, assets: Path, home: Path = DATA_HOME, *, choose=None, encoder=None
+) -> FastAPI:
     """将完整 API 和静态资源限制在一次启动的随机路径下。
 
     Args:
         token: 本进程生成的高熵路径段。
         assets: 构建后的静态文件目录。
         home: 桌面应用可写目录。
+        choose: 原生选择器入口。
+        encoder: 测试或宿主的编码器工厂。
     Returns:
         带访问边界的 ASGI 应用。
     """
@@ -60,16 +65,24 @@ def desktop_app(token: str, assets: Path, home: Path = DATA_HOME) -> FastAPI:
     if not path.exists():
         save(Profile())
 
-    def homepage() -> str:
+    def homepage(space: str) -> str:
         """客户端初始化只读取受限枚举与随机会话号。"""
         profile = Profile.model_validate_json(path.read_bytes())
         return template.replace(
             "<html ",
-            f'<html data-session="{profile.session}" data-appearance="{profile.theme}" data-glass="{profile.glass}" ',
+            f'<html data-space="{space}" data-session="{profile.session}" data-appearance="{profile.theme}" data-glass="{profile.glass}" ',
             1,
         )
 
-    app = create_app(open_library, assets, homepage=homepage)
+    app = workspace(
+        home,
+        assets,
+        INDEX if home == DATA_HOME else home / "indexes",
+        MODELS if home == DATA_HOME else home / "models",
+        homepage,
+        choose or (lambda _: None),
+        **({"encoder": encoder} if encoder else {}),
+    )
 
     @app.post("/api/preferences")
     def preferences(body: Preferences):
@@ -98,7 +111,8 @@ def run() -> None:
     if not os.getenv("MULTIMODAL_HOME"):
         raise RuntimeError("桌面启动器未指定数据目录")
     token = secrets.token_urlsafe(32)
-    app = desktop_app(token, STATIC.parent / "dist")
+    picker = FolderPicker()
+    app = desktop_app(token, STATIC.parent / "dist", choose=picker.select)
     config = uvicorn.Config(
         app,
         host="127.0.0.1",
@@ -114,7 +128,7 @@ def run() -> None:
 
     def monitor() -> None:
         """只依赖跨平台标准管道，父进程异常退出也会触发 EOF。"""
-        sys.stdin.buffer.read(1)
+        picker.listen(sys.stdin.buffer)
         server.should_exit = True
 
     with config.bind_socket() as sock:
