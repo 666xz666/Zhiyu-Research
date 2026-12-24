@@ -37,10 +37,16 @@ def compatible_client() -> ChatCompletions:
     """创建兼容客户端，公网只允许 HTTPS，回环服务允许无密钥 HTTP。"""
     address, model = _settings()
     key = os.getenv("MULTIMODAL_LLM_API_KEY", "").strip()
+    return endpoint(address, model, key)
+
+
+def endpoint(address: str, model: str, key: str) -> ChatCompletions:
+    """校验完整服务配置，严禁将环境凭据自动带到自定义地址。"""
     url = urlsplit(address)
     local = url.hostname in {"localhost", "127.0.0.1", "::1"}
     if (
-        not model
+        "\\" in address
+        or not model
         or not url.hostname
         or url.username is not None
         or url.query

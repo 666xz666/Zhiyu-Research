@@ -74,6 +74,7 @@ def tasks(
     lock: RLock,
     jobs: Jobs,
     records: Records,
+    profile: Callable,
 ) -> APIRouter:
     """装配任务接口，限制客户端只能引用已登记文件。
 
@@ -83,6 +84,7 @@ def tasks(
         lock: 共享索引锁。
         jobs: 由应用管理的后台执行器。
         records: 当前资料库独立的持久化存储。
+        profile: 桌面模型配置入口。
     Returns:
         可挂载的任务路由。
     """
@@ -121,6 +123,7 @@ def tasks(
         """先验证授权与编号；仅在工作线程中读取像素、原文及模型凭据。"""
         kind = body.kind
         cloud = body.provider is not None
+        selected = profile() if body.provider == "agent" else None
         text = body.text.strip()
         if cloud and (
             kind == "similar" or (body.provider != "agent" and not body.consent)
@@ -209,7 +212,9 @@ def tasks(
                 return {
                     "answer": answer(
                         image,
-                        create_vision_provider(configured_provider(body.provider)),
+                        selected.client(True)
+                        if selected
+                        else create_vision_provider(configured_provider(body.provider)),
                         text,
                     )
                 }
@@ -219,7 +224,11 @@ def tasks(
                 kind,
                 text,
                 groups,
-                create_provider(configured_provider(body.provider)) if cloud else None,
+                selected.client()
+                if selected
+                else create_provider(configured_provider(body.provider))
+                if cloud
+                else None,
                 progress,
                 body.budget(),
             )

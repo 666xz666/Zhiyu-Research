@@ -59,7 +59,7 @@
       <button id="modelsOpen">
         <svg viewBox="0 0 24 24">
           <path d="M12 2l10 5v10l-10 5-10-5V7zM2 7l10 5 10-5M12 12v10" /></svg
-        >模型管理
+        >设置
       </button>
     </div>
     <section class="hero">
@@ -415,18 +415,61 @@
   </dialog>
   <dialog id="settings">
     <div class="bar">
-      <h2>桌面管理</h2>
+      <h2>设置</h2>
       <button data-dismiss>关闭 ×</button>
     </div>
     <div class="bar" id="settingsTabs">
       <button id="librariesTab">资料库</button
-      ><button id="modelsTab">模型管理中心</button>
+      ><button id="modelsTab">本地模型</button
+      ><button id="servicesTab">模型服务</button>
     </div>
     <div id="maintenance" role="status">
       <p id="operation"></p>
       <progress hidden></progress>
     </div>
     <div id="settingsError" role="alert"></div>
+    <section id="servicesPanel" hidden>
+      <h3>模型服务</h3>
+      <p>
+        研究助手和研究任务共用当前服务。测试会发送一条固定消息，可能计费，不含资料内容。
+      </p>
+      <div id="serviceList"></div>
+      <details>
+        <summary>添加兼容 Chat Completions 的服务</summary>
+        <form id="serviceForm" autocomplete="off">
+          <label
+            >显示名称<input
+              required
+              name="name"
+              maxlength="60"
+              placeholder="实验室模型"
+          /></label>
+          <label
+            >接口基址<input
+              required
+              type="url"
+              name="address"
+              placeholder="https://example.org/v1"
+          /></label>
+          <label>文本模型<input required name="model" maxlength="150" /></label>
+          <label
+            >视觉模型（默认沿用文本模型）<input name="vision" maxlength="150"
+          /></label>
+          <label
+            >API Key<input
+              type="password"
+              autocomplete="new-password"
+              name="secret"
+              placeholder="回环地址可留空"
+          /></label>
+          <p>
+            密钥保存在系统钥匙串。相同地址和模型组合将更新已有配置，保存后需手动启用。
+          </p>
+          <button class="primary">保存服务</button>
+        </form>
+      </details>
+      <p id="serviceMessage" role="status"></p>
+    </section>
     <section id="spacesPanel">
       <div class="bar">
         <h3>本机资料库</h3>

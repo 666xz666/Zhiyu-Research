@@ -53,7 +53,8 @@ export function desktop(refresh) {
   function page(tab) {
     $("#modelsPanel").hidden = tab !== "models";
     $("#spacesPanel").hidden = tab !== "libraries";
-    for (const key of ["models", "libraries"])
+    $("#servicesPanel").hidden = tab !== "services";
+    for (const key of ["models", "libraries", "services"])
       $("#" + key + "Tab").classList.toggle("on", key === tab);
   }
   function open(tab) {
@@ -202,6 +203,80 @@ export function desktop(refresh) {
   $("#modelsOpen").onclick = () => open("models");
   $("#librariesTab").onclick = () => page("libraries");
   $("#modelsTab").onclick = () => page("models");
+
+  const form = $("#serviceForm"),
+    feedback = $("#serviceMessage");
+  dialog.addEventListener("close", () => form.reset());
+  // 密钥只在提交期间从密码框读取，服务列表不提供密钥回填。
+  async function services() {
+    const state = await api("desktop/services");
+    const list = $("#serviceList");
+    list.replaceChildren();
+    for (const [id, config] of Object.entries({
+      "": { name: "默认服务", address: "使用后端配置" },
+      ...state.entries,
+    })) {
+      const key = id || "default";
+      const changeService = async (action) => {
+        if (
+          action === "activate" &&
+          !confirm("切换模型将重新加载页面，未提交的输入会丢失。继续吗？")
+        )
+          return;
+        if (
+          action === "delete" &&
+          !confirm("移除这项配置及其系统凭据？历史问答将保留。")
+        )
+          return;
+        feedback.textContent = "处理中…";
+        try {
+          await request("services/" + action + "/" + key);
+          if (action === "activate") location.reload();
+          else if (action === "test")
+            feedback.textContent = "文本模型连接成功，JSON 返回格式正确。";
+          else {
+            feedback.textContent = "已移除配置";
+            await services();
+          }
+        } catch (e) {
+          feedback.textContent = e.message;
+        }
+      };
+      const controls = [button("测试连接", () => changeService("test"))];
+      if (state.active !== id) {
+        controls.push(button("启用", () => changeService("activate")));
+        if (id) controls.push(button("移除", () => changeService("delete")));
+      }
+      list.append(
+        row(
+          config.name + (state.active === id ? " · 使用中" : ""),
+          [config.address, config.model, config.vision]
+            .filter(Boolean)
+            .join(" · "),
+          ...controls,
+        ),
+      );
+    }
+  }
+  $("#servicesTab").onclick = () => {
+    page("services");
+    feedback.textContent = "";
+    services().catch((e) => (feedback.textContent = e.message));
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    feedback.textContent = "保存中…";
+    const body = Object.fromEntries(new FormData(form));
+    form.elements.secret.value = "";
+    try {
+      await request("services/save", body);
+      form.reset();
+      await services();
+      feedback.textContent = "已保存，可测试连接或启用。";
+    } catch (err) {
+      feedback.textContent = err.message;
+    }
+  };
   $("#createSpace").onclick = () => {
     $("#spaceForm").hidden = !$("#spaceForm").hidden;
     $("#spaceInput").focus();

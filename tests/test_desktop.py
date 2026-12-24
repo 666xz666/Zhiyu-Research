@@ -179,3 +179,69 @@ def test_model_download(tmp_path, monkeypatch):
     result = cache.resolve(*key, progress=lambda n, total: received.append((n, total)))
     assert result.read_bytes() == content
     assert received[-1] == (5, 5)
+
+
+def test_model_profiles(tmp_path, monkeypatch):
+    """用内存凭据后端验证桌面配置与固定探针，禁止密钥出现在配置文件和响应中。"""
+    import httpx
+
+    from src.workspace import profiles
+
+    passwords = {}
+
+    class Vault:
+        def get_password(self, service, user):
+            return passwords[(service, user)]
+
+        def set_password(self, service, user, key):
+            passwords[(service, user)] = key
+
+        def delete_password(self, service, user):
+            del passwords[(service, user)]
+
+    def post(url, **kwargs):
+        assert url == "https://example.org/v1/chat/completions"
+        assert kwargs["headers"] == {"Authorization": "Bearer private-key"}
+        assert "ping" in kwargs["json"]["messages"][1]["content"]
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {"message": {"content": '{"ok":true}'}, "finish_reason": "stop"}
+                ]
+            },
+        )
+
+    monkeypatch.setattr(profiles, "vault", Vault)
+    monkeypatch.setattr(httpx, "post", post)
+    home = tmp_path / "home"
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    (assets / "index.html").write_text("<html></html>")
+    endpoint = "/token/api/desktop/services"
+    data = {
+        "name": "local",
+        "address": "https://example.org/v1",
+        "model": "alpha",
+        "vision": "beta",
+        "secret": "private-key",
+    }
+    with TestClient(
+        desktop_app("token", assets, home),
+        base_url="http://127.0.0.1",
+        headers={"X-Zhiyu": "workspace"},
+    ) as c:
+        key = c.post(endpoint + "/save", json=data).json()["id"]
+        assert "private-key" not in c.get(endpoint).text
+        assert (
+            "private-key"
+            not in c.post(endpoint + "/save", json={**data, "name": ""}).text
+        )
+        assert b"private-key" not in (home / "workspace.sqlite3").read_bytes()
+        assert c.post(endpoint + "/test/" + key).is_success
+        assert c.post(endpoint + "/activate/" + key).is_success
+        assert profiles.Profiles(home).active().client(True).model == "beta"
+        assert c.post(endpoint + "/delete/" + key).status_code == 400
+        assert c.post(endpoint + "/activate/default").is_success
+        assert c.post(endpoint + "/delete/" + key).is_success
+        assert not passwords

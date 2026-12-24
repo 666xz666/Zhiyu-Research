@@ -51,6 +51,7 @@ def actions(
     lock: RLock,
     root: Path,
     db: Path,
+    profile: Callable,
 ) -> APIRouter:
     """构建可单独装配的文件管理与对话接口。
 
@@ -60,6 +61,7 @@ def actions(
         lock: 保护共享索引及文件映射。
         root: 上传副本根目录。
         db: 会话存储目录。
+        profile: 桌面模型配置入口。
     Returns:
         工作台操作路由。
     """
@@ -123,11 +125,15 @@ def actions(
                 )
             return {"moved": confirm}
 
-    def dialogue(body: Session) -> Dialogue:
+    def dialogue(body: Session, selected=None) -> Dialogue:
         """按客户端会话和模型隔离本地记录。"""
         suffix = "-" + body.thread.hex if body.thread else ""
+        if body.provider == "agent" and selected is None:
+            selected = profile()
         return Dialogue(
-            db, "web-" + body.session.hex + suffix, history_key(body.provider)
+            db,
+            "web-" + body.session.hex + suffix,
+            selected.identity() if selected else history_key(body.provider),
         )
 
     @router.post("/threads")
@@ -185,8 +191,13 @@ def actions(
         """发送即启动本轮 Agent，模型和历史在本次执行期间固定。"""
         if not body.provider:
             body = body.model_copy(update={"provider": "agent"})
-        model = create_provider(configured_provider(body.provider))
-        session = dialogue(body)
+        selected = profile() if body.provider == "agent" else None
+        model = (
+            selected.client()
+            if selected
+            else create_provider(configured_provider(body.provider))
+        )
+        session = dialogue(body, selected)
         history, memory = session.context(body.text)
         turn = session.append(body.text, "任务尚未完成或已中断。")
         event = advance(Run(body.text, history, model, memory), session, turn)

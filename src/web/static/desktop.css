@@ -133,3 +133,28 @@
     flex-wrap: wrap;
   }
 }
+#serviceForm label {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+#serviceForm input {
+  min-width: 0;
+  background: var(--canvas);
+  color: inherit;
+  padding: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+#servicesPanel summary {
+  cursor: pointer;
+  color: var(--brand);
+  margin: 16px 0;
+}
+#serviceMessage {
+  color: var(--brand);
+}
+#settingsTabs {
+  flex-wrap: wrap;
+}

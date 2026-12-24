@@ -19,6 +19,7 @@ dependencies = [
 
 [dependency-groups]
 desktop = [
+    "keyring>=25,<26",
     "pyinstaller>=6.14,<7",
 ]
 dev = ["pytest>=8", "ruff>=0.11"]

@@ -47,6 +47,7 @@ def create_app(
     root: Path = DATA_HOME / "library",
     db: Path = INDEX,
     homepage: Callable[[], str] | None = None,
+    profile: Callable = lambda: None,
 ) -> FastAPI:
     """创建独立 Web 实例，按需加载索引和模型。
 
@@ -54,6 +55,7 @@ def create_app(
         library: 现有资料库构造入口。
         assets: 前端源码目录或独立构建产物。
         root: 受管副本目录。
+        profile: 当前桌面模型配置快照。
         db: 对话存储目录。
     Returns:
         绑定当前工作台的本地应用。
@@ -82,8 +84,8 @@ def create_app(
     tools = registry(store)
 
     app.include_router(organize(store, files, lock, records))
-    app.include_router(tasks(store, files, lock, jobs, records))
-    app.include_router(actions(store, files, lock, root, db))
+    app.include_router(tasks(store, files, lock, jobs, records, profile))
+    app.include_router(actions(store, files, lock, root, db, profile))
 
     @app.exception_handler(ValueError)
     @app.exception_handler(LLMError)

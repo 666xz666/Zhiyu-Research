@@ -15,6 +15,7 @@ from src.services.library import open_library
 from src.web.server import create_app
 from src.workspace.catalog import Catalog, originals
 from src.workspace.models import NAMES
+from src.workspace.profiles import Profiles
 
 
 class Create(BaseModel):
@@ -74,6 +75,7 @@ def workspace(
     manager = Catalog(home, models)
     config = manager.config
     cache = manager.models
+    profiles = Profiles(home)
     spaces = {}
     tickets = {}
 
@@ -95,9 +97,12 @@ def workspace(
             root=root / "library",
             db=directory,
             homepage=lambda: homepage(config.active),
+            profile=profiles.active,
         )
 
     app = spaces["default"] = make("default")
+
+    app.include_router(profiles.routes())
 
     def mount(key: str):
         """每个独立路径绑定固定服务，避免切换时串库。"""
