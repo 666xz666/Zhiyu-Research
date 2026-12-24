@@ -1,11 +1,14 @@
-// 页面只使用服务端返回的编号。文献文本和用户输入统一作为纯文本渲染。
-const $ = (selector) => document.querySelector(selector);
+import { $, node, api, appearance } from "./ui.js";
+import { imports, moves } from "./files.js";
+import { conversation } from "./chat.js";
+appearance();
 const results = $("#results"),
-  input = $("input"),
-  modal = $("dialog");
+  input = $("#search input"),
+  modal = $("#reader");
 const tabs = {
   papers: ["论文库", "按主题、概念或研究问题检索论文"],
   images: ["图片库", "描述画面，例如「草地上的长颈鹿」"],
+  chat: ["文献对话", ""],
   agent: ["任务助手", "先查论文 Transformer，然后总结第一篇"],
 };
 let items = [],
@@ -13,29 +16,18 @@ let items = [],
   revision = 0,
   current,
   page;
-function node(tag, value) {
-  const el = document.createElement(tag);
-  if (value) el.textContent = value;
-  return el;
+function preview(item) {
+  current = item;
+  modal.showModal();
+  showPage(item.page || 1);
 }
-async function api(url, body) {
-  const response = await fetch(
-    "/api/" + url,
-    body
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      : {},
-  );
-  if (!response.ok)
-    throw Error(
-      (await response.json().catch(() => null))?.detail ||
-        "请求失败，请刷新资料库",
-    );
-  return response.json();
+const showChat = conversation(preview);
+async function refresh() {
+  input.value = "";
+  await render("", true);
 }
+imports(refresh);
+moves(() => current, refresh);
 function card(item) {
   const button = node("button"),
     info = node("div"),
@@ -53,19 +45,15 @@ function card(item) {
       node("p", item.excerpt || item.abstract || item.authors),
     );
   button.append(img, info);
-  button.onclick = () => {
-    current = item;
-    modal.showModal();
-    showPage(item.page || 1);
-  };
+  button.onclick = () => preview(item);
   return button;
 }
 async function showPage(n) {
   page = n;
   const file = current;
   $("#prev").disabled = $("#next").disabled = true;
-  $("dialog b").textContent = file.name;
-  $("footer span").textContent = "加载中…";
+  $("#reader b").textContent = file.name;
+  $("#reader footer span").textContent = "加载中…";
   $("#full").removeAttribute("src");
   const url = "/api/preview/" + file.id + "?page=" + n;
   try {
@@ -79,9 +67,9 @@ async function showPage(n) {
     $("#full").src = local;
     $("#prev").disabled = n <= 1;
     $("#next").disabled = n >= total;
-    $("footer span").textContent = n + " / " + total;
+    $("#reader footer span").textContent = n + " / " + total;
   } catch {
-    $("footer span").textContent = "预览失败，请刷新资料库";
+    $("#reader footer span").textContent = "预览失败，请刷新资料库";
   }
 }
 $("#prev").onclick = () => showPage(page - 1);
@@ -91,12 +79,22 @@ $("#close").onclick = () => modal.close();
 // 版本号仅用于丢弃切换视图前尚未完成的旧请求。
 async function render(query = "", refresh = false) {
   const id = ++revision;
+  const chat = tab === "chat";
+  showChat(chat);
+  $("#notice").textContent = "";
+  $(".hero").hidden = chat;
+  $(".tools").hidden = chat;
+  results.hidden = chat;
+  if (chat) {
+    if (refresh) items = await api("library");
+    return;
+  }
   const agent = tab === "agent",
     images = tab === "images";
   $("h1").textContent = tabs[tab][0];
   input.placeholder = tabs[tab][1];
   $("#go").textContent = agent ? "执行" : "搜索";
-  $("h2").textContent = "正在处理…";
+  $(".tools h2").textContent = "正在处理…";
   results.className = images ? "images" : "";
   results.replaceChildren();
   try {
@@ -113,7 +111,7 @@ async function render(query = "", refresh = false) {
         : "已索引 " + rows.length + " 篇论文 · 语义与关键词混合检索";
     if (agent) {
       if (!query) {
-        $("h2").textContent = "示例任务";
+        $(".tools h2").textContent = "示例任务";
         for (const example of [
           tabs.agent[1],
           "搜图片 雪山；查论文 多模态学习",
@@ -130,7 +128,7 @@ async function render(query = "", refresh = false) {
       }
       const steps = await api("agent", { text: query });
       if (id !== revision) return;
-      $("h2").textContent = "已完成 " + steps.length + " 步";
+      $(".tools h2").textContent = "已完成 " + steps.length + " 步";
       steps.forEach((s, i) =>
         results.append(node("article", i + 1 + ". " + s.tool + "\n" + s.text)),
       );
@@ -144,15 +142,15 @@ async function render(query = "", refresh = false) {
         ...hit,
       }));
     }
-    $("h2").textContent =
+    $(".tools h2").textContent =
       (query ? "检索结果" : images ? "全部图片" : "全部论文") +
       " · " +
       rows.length;
     results.append(...rows.map(card));
     if (!rows.length)
-      results.append(node("p", "暂无资料，请先通过命令行导入并刷新。"));
+      results.append(node("p", "暂无资料，点击右上角导入文件。"));
   } catch (e) {
-    if (id === revision) $("h2").textContent = e.message;
+    if (id === revision) $(".tools h2").textContent = e.message;
   }
 }
 for (const button of document.querySelectorAll("nav button"))
@@ -163,7 +161,7 @@ for (const button of document.querySelectorAll("nav button"))
     input.value = "";
     render();
   };
-$("form").onsubmit = (e) => {
+$("#search").onsubmit = (e) => {
   e.preventDefault();
   render(input.value.trim());
 };
@@ -175,3 +173,5 @@ $("#reset").onclick = () => {
   render("", true);
 };
 render();
+for (const close of document.querySelectorAll("[data-dismiss]"))
+  close.onclick = () => close.closest("dialog").close();

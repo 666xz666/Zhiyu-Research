@@ -20,7 +20,7 @@ header {
 .bar,
 strong,
 nav,
-form,
+#search,
 footer {
   display: flex;
   align-items: center;
@@ -71,13 +71,6 @@ nav button {
   color: #11675b;
   font-weight: 650;
 }
-small {
-  margin-left: auto;
-  color: #217469;
-  background: #edf6f2;
-  border-radius: 24px;
-  padding: 6px 14px;
-}
 .hero {
   position: relative;
   isolation: isolate;
@@ -86,19 +79,6 @@ small {
   border-radius: 22px;
   margin: 32px 0 22px;
   padding: 30px 38px 35px;
-}
-.art {
-  position: absolute;
-  inset: 0 0 0 48%;
-  background: repeating-radial-gradient(
-    ellipse at 75% 130%,
-    transparent 0 10px,
-    #5fa99555 11px 12px,
-    transparent 13px 18px
-  );
-  transform: rotate(-17deg) scale(1.55);
-  mask-image: linear-gradient(90deg, transparent, #000);
-  z-index: -1;
 }
 h1 {
   font-size: 32px;
@@ -109,7 +89,7 @@ p {
   color: #516f69;
   margin: 5px 0 20px;
 }
-form {
+#search {
   max-width: 735px;
   border-radius: 13px;
   background: white;
@@ -117,10 +97,10 @@ form {
   box-shadow: 0 4px 14px #315b5110;
   gap: 10px;
 }
-form:focus-within {
+#search:focus-within {
   outline: 2px solid #478e81;
 }
-form svg {
+#search svg {
   width: 21px;
   color: #63827c;
 }
@@ -253,7 +233,6 @@ footer {
   justify-content: center;
 }
 @media (max-width: 660px) {
-  small,
   .card:not(.images .card) img {
     display: none;
   }

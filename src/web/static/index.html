@@ -5,6 +5,7 @@
   <title>知屿 · 本地知识库</title>
   <base href="/static/" />
   <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./surface.css" />
   <header>
     <div class="wrap bar">
       <strong
@@ -17,17 +18,38 @@
       <nav>
         <button data-tab="papers" class="on">论文库</button
         ><button data-tab="images">图片库</button
+        ><button data-tab="chat">文献对话</button
         ><button data-tab="agent">任务助手</button>
       </nav>
-      <small>●　仅本机</small>
+      <div class="actions">
+        <button id="glass" aria-label="液态玻璃" aria-pressed="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <path d="M12 2 Q4 11 5 15a7 7 0 0 0 14 0Q20 11 12 2Z" />
+            <path d="M8 14q0 4 4 4" />
+          </svg>
+        </button>
+        <select id="theme" aria-label="外观">
+          <option value="auto">跟随系统</option>
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+        </select>
+        <button id="import" class="primary">＋ 导入文件</button>
+      </div>
     </div>
   </header>
   <main class="wrap">
     <section class="hero">
-      <div class="art"></div>
+      <div class="sculpture" aria-hidden="true">
+        <i></i><i></i><i></i><i></i>
+      </div>
       <h1>论文库</h1>
       <p id="desc">正在读取本地索引…</p>
-      <form>
+      <form id="search">
         <svg
           viewBox="0 0 24 24"
           fill="none"
@@ -44,19 +66,86 @@
         /><button id="go">搜索</button>
       </form>
     </section>
+    <div id="notice" role="status"></div>
+    <section id="chat" hidden>
+      <div class="bar">
+        <h2>文献对话</h2>
+        <select aria-label="回答方式" id="model">
+          <option value="">本地摘录</option>
+          <option value="deepseek">DeepSeek</option></select
+        ><button id="clear">清除会话</button>
+      </div>
+      <p>本机按模型保存最近三轮问答，后续提问会参考这些记录。</p>
+      <div id="thread" aria-live="polite"></div>
+      <form id="ask">
+        <div id="permission" hidden>
+          <label
+            ><input type="checkbox" id="consent" /> 同意在本次对话中向 DeepSeek
+            发送问题、最近三轮上下文及最多三段论文原文，每段最多 1000
+            字符，可能计费。</label
+          >
+        </div>
+        <div class="bar">
+          <input
+            id="question"
+            aria-label="论文问题"
+            required
+            maxlength="1000"
+            placeholder="输入研究问题或继续追问…"
+          /><button class="primary" id="send">发送 ↑</button>
+        </div>
+      </form>
+    </section>
     <div class="bar tools">
       <h2 aria-live="polite"></h2>
       <button id="reset">刷新资料库</button>
     </div>
     <div id="results"></div>
   </main>
-  <dialog>
-    <div class="bar"><b></b><button id="close">关闭 ×</button></div>
+  <dialog id="reader">
+    <div class="bar">
+      <b></b><button id="move">移动文件</button
+      ><button id="close">关闭 ×</button>
+    </div>
     <img id="full" alt="文件预览" />
     <footer>
       <button id="prev">上一页</button><span></span
       ><button id="next">下一页</button>
     </footer>
+  </dialog>
+  <dialog id="imports" class="panel">
+    <div class="bar">
+      <h2>导入到本地资料库</h2>
+      <button data-dismiss>关闭 ×</button>
+    </div>
+    <p>保存副本并自动建立索引。原文件保持不变，内容重复时跳过。</p>
+    <input
+      type="file"
+      id="picker"
+      multiple
+      hidden
+      accept=".pdf,.png,.jpg,.jpeg,.bmp,.webp,.tiff"
+    />
+    <button id="choose">选择文件或拖放到此处</button>
+    <p>PDF、JPG、PNG、WebP、BMP、TIFF · 每个文件最多 64 MiB</p>
+    <div id="log" role="status"></div>
+  </dialog>
+  <dialog id="moveBox" class="panel">
+    <h2>移动文件</h2>
+    <form id="moveForm">
+      <label for="folder">目标子目录</label>
+      <input
+        id="folder"
+        required
+        maxlength="100"
+        placeholder="例如 计算机视觉"
+      />
+      <p id="paths" role="status"></p>
+      <div class="bar">
+        <button id="cancelMove" type="button" data-dismiss>取消</button
+        ><button id="commit" class="primary">预览路径</button>
+      </div>
+    </form>
   </dialog>
   <script type="module" src="./app.js"></script>
 </html>
