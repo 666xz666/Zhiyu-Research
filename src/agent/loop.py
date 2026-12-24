@@ -1,6 +1,5 @@
 """逐步决策的资料库助手。工具仅返回观察结果，不持有写权限。"""
 
-import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,57 +22,29 @@ class Run:
 
     text: str
     history: list
-    model: LanguageModel | None
+    model: LanguageModel
     memory: list = field(default_factory=list)
     observations: list = field(default_factory=list)
     sources: list = field(default_factory=list)
     seen: set = field(default_factory=set)
 
     def decide(self) -> dict:
-        """在索引锁外生成下一项工具请求，本地模式使用确定性规则。"""
-        if self.model:
-            return self.model.generate(
-                SYSTEM,
-                {
-                    "request": self.text,
-                    "history": self.history,
-                    "older_excerpts": self.memory,
-                    "tools": {
-                        k: [label, schema.model_json_schema()]
-                        for k, (label, schema, _) in TOOLS.items()
-                    },
-                    "observations": self.observations,
-                    "remaining": LIMIT - len(self.observations),
+        """在索引锁外生成下一项工具请求，模型不可用时直接报告错误。"""
+        return self.model.generate(
+            SYSTEM,
+            {
+                "request": self.text,
+                "history": self.history,
+                "older_excerpts": self.memory,
+                "tools": {
+                    k: [label, schema.model_json_schema()]
+                    for k, (label, schema, _) in TOOLS.items()
                 },
-                1400,
-            ).data
-        move = re.fullmatch(
-            r"(?:把|将)?\s*(.+?)\s*(?:移动到|移到|归档到)\s*(.+)", self.text
-        )
-        if not self.observations:
-            if move:
-                return {"tool": "find", "args": {"query": move[1]}}
-            images = self.text.startswith(("搜图", "查图", "搜索图片", "查找图片"))
-            query = " ".join(
-                [self.text] + [t["question"][:120] for t in self.history[-2:]]
-            )
-            return {
-                "tool": "images" if images else "papers",
-                "args": {"query": query[:1000]},
-            }
-        if len(self.observations) == 1 and self.sources:
-            if move and len(self.sources) == 1:
-                return {"tool": "move", "args": {"ref": 1, "folder": move[2]}}
-            if not move and "总结" in self.text and not self.sources[0]["images"]:
-                return {"tool": "summary", "args": {"ref": 1}}
-        text = "找到多个文件，请指定完整文件名。" if move else "已找到相关资料。"
-        return {
-            "tool": "finish",
-            "args": {
-                "text": text if self.sources else "没有匹配资料，请更换关键词。",
-                "refs": list(range(1, len(self.sources) + 1)),
+                "observations": self.observations,
+                "remaining": LIMIT - len(self.observations),
             },
-        }
+            1400,
+        ).data
 
     def step(
         self, store: Callable[[bool], Library], files: dict[str, Path], lock: RLock

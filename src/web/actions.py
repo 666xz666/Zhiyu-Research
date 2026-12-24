@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from src.agent.loop import Run
 from src.llm import create_provider
+from src.llm.settings import configured_provider, history_key
 from src.retrieval.search import Mode, Search
 from src.services.files import Move, import_copy
 from src.services.library import Library
@@ -38,7 +39,7 @@ class Session(BaseModel):
 
 
 class Question(Session):
-    """只有本次显式授权时才允许外发文本。"""
+    """兼容旧版单轮接口的授权字段。"""
 
     text: str = Field(min_length=1, max_length=1000)
     consent: bool = False
@@ -125,7 +126,9 @@ def actions(
     def dialogue(body: Session) -> Dialogue:
         """按客户端会话和模型隔离本地记录。"""
         suffix = "-" + body.thread.hex if body.thread else ""
-        return Dialogue(db, "web-" + body.session.hex + suffix, body.provider)
+        return Dialogue(
+            db, "web-" + body.session.hex + suffix, history_key(body.provider)
+        )
 
     @router.post("/threads")
     def threads(body: Session):
@@ -179,11 +182,11 @@ def actions(
 
     @router.post("/assistant")
     def start(body: Question):
-        """按轮授权，模型和历史在当前资料库内固定。"""
-        if body.provider is not None and not body.consent:
-            raise HTTPException(403, "需要明确同意发送文本")
+        """发送即启动本轮 Agent，模型和历史在本次执行期间固定。"""
+        if not body.provider:
+            body = body.model_copy(update={"provider": "agent"})
+        model = create_provider(configured_provider(body.provider))
         session = dialogue(body)
-        model = create_provider(body.provider) if body.provider is not None else None
         history, memory = session.context(body.text)
         turn = session.append(body.text, "任务尚未完成或已中断。")
         event = advance(Run(body.text, history, model, memory), session, turn)

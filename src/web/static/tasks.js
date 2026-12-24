@@ -1,4 +1,4 @@
-// 任务表单统一处理资料选择和单次外发授权，不复用文献对话的授权。
+// 任务表单仅选择处理方式，具体模型由后端配置。
 import { $, node } from "./ui.js";
 import { jobCenter } from "./jobs.js";
 
@@ -7,7 +7,6 @@ export function workbench(items, current, preview) {
   const panel = $("#taskForm"),
     engine = $("#engine"),
     prompt = $("#taskPrompt"),
-    allow = $("#taskConsent"),
     choices = $("#options");
   const selected = new Set();
   let kind, source;
@@ -50,11 +49,9 @@ export function workbench(items, current, preview) {
     const cloud = Boolean(engine.value),
       vision = kind === "vision";
     $("#allowCloud").hidden = !cloud;
-    allow.checked = false;
-    allow.required = cloud;
-    $("#allowCloud span").textContent = vision
-      ? " 同意本次向 DeepSeek 发送问题和当前图片或整页 PDF 的渲染图，可能计费。"
-      : " 同意本次向 DeepSeek 发送研究问题及最多六段论文原文，每段最多 1000 字符，可能计费。";
+    $("#allowCloud").textContent = vision
+      ? "模型服务将收到问题和当前图片或整页 PDF 渲染图，可能计费。"
+      : "模型服务将收到研究问题及最多六段论文原文，每段最多 1000 字符，可能计费。";
     $("#alternatives").hidden = cloud || !vision;
     choices.required = vision && !cloud;
     $("#modeHint").textContent = vision
@@ -127,7 +124,6 @@ export function workbench(items, current, preview) {
         text: prompt.value.trim(),
         choices: engine.value ? "" : choices.value,
         provider: engine.value || null,
-        consent: allow.checked,
       });
     } catch (error) {
       $("#taskError").textContent = error.message;

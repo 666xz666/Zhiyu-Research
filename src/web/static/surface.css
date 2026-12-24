@@ -308,13 +308,6 @@ blockquote {
   padding: 12px 12px 12px 20px;
   background: var(--paper);
 }
-#permission {
-  font-size: 14px;
-  padding: 6px 0 12px;
-}
-#permission input {
-  accent-color: var(--brand);
-}
 #question {
   padding: 8px;
 }
@@ -355,7 +348,6 @@ blockquote {
 @media (max-width: 660px) {
   #theme,
   #import,
-  #model,
   #clear,
   #close,
   #move {
@@ -415,10 +407,6 @@ blockquote {
 #moveForm .bar {
   justify-content: flex-end;
 }
-#permission label {
-  display: block;
-  line-height: 1.6;
-}
 #chat input[type="checkbox"] {
   width: 16px;
   height: 16px;
@@ -428,9 +416,6 @@ blockquote {
   gap: 8px;
 }
 @media (max-width: 660px) {
-  #permission {
-    font-size: 12px;
-  }
   #ask {
     padding: 10px;
   }

@@ -3,28 +3,25 @@ import { $, api, node } from "./ui.js";
 // 会话编号与任务中心的浏览器身份分开，切换对话不会改变任务归属。
 export function conversation(preview, refresh) {
   const thread = $("#thread"),
-    model = $("#model"),
     question = $("#question"),
-    consent = $("#consent"),
     progress = $("#progress"),
     stop = $("#stop");
   const session = localStorage.getItem("conversation") || crypto.randomUUID();
   localStorage.setItem("conversation", session);
   let active = null,
+    archived = false,
     stopped = false;
   const context = () => ({
     session,
     thread: active,
-    provider: model.value || null,
+    provider: archived ? null : "agent",
   });
   function busy(value) {
     for (const el of [
-      model,
       $("#newThread"),
       $("#clear"),
       question,
       $("#send"),
-      consent,
       ...document.querySelectorAll("#threads button"),
     ])
       el.disabled = value;
@@ -51,17 +48,12 @@ export function conversation(preview, refresh) {
     box.append(
       node("small", "知屿   /   RESEARCH"),
       node("h2", "今天想研究什么？"),
-      node(
-        "p",
-        model.value
-          ? "根据每一步的结果决定下一步，可随时停止。"
-          : "本地检索与摘录 · 切换 DeepSeek 可自主规划多步任务",
-      ),
+      node("p", "检索资料、对比论文或规划整理任务，移动文件前会请你确认。"),
     );
     for (const text of [
-      "查论文 Transformer，然后总结第一篇",
-      "搜图片 海边日落",
-      "把 论文名.pdf 移到 待读",
+      "对比两篇关于 Transformer 的论文",
+      "找出海边日落的图片",
+      "按研究主题给出论文整理建议",
     ]) {
       const button = node("button", text + " ↗");
       button.onclick = () => {
@@ -73,28 +65,38 @@ export function conversation(preview, refresh) {
     thread.replaceChildren(box);
   }
   async function list(latest = false) {
-    const rows = await api("threads", context());
+    // 历史离线会话只供回看，禁止作为新模型的上下文。
+    const [rows, legacy] = await Promise.all([
+      api("threads", { session, provider: "agent" }),
+      api("threads", { session, provider: null }),
+    ]);
     if (latest)
       active = rows.length
         ? rows[0].thread
         : crypto.randomUUID().replaceAll("-", "");
     $("#threads").replaceChildren();
-    for (const row of rows) {
-      const b = node("button", row.title);
+    for (const row of [
+      ...rows,
+      ...legacy.map((row) => ({ ...row, archive: true })),
+    ]) {
+      const b = node("button", (row.archive ? "归档 · " : "") + row.title);
       b.title = row.title;
       b.disabled = question.disabled;
-      b.classList.toggle("selected", row.thread === active);
-      b.onclick = () => open(row.thread);
+      b.classList.toggle(
+        "selected",
+        row.thread === active && !!row.archive === archived,
+      );
+      b.onclick = () => open(row.thread, !!row.archive);
       $("#threads").append(b);
     }
     return rows;
   }
-  async function open(id) {
+  async function open(id, archive = false) {
+    archived = archive;
+    $("#ask").hidden = archived;
+    $("#archive").hidden = !archived;
     busy(true);
-    consent.checked = false;
     question.value = "";
-    $("#permission").hidden = !model.value;
-    consent.required = !!model.value;
     thread.replaceChildren();
     try {
       if (id !== undefined) active = id?.replaceAll("-", "") ?? null;
@@ -112,7 +114,6 @@ export function conversation(preview, refresh) {
       busy(false);
     }
   }
-  model.onchange = () => open();
   $("#newThread").onclick = () => open(crypto.randomUUID());
   $("#clear").onclick = async () => {
     if (!confirm("永久删除当前会话及其所有模型的记录？")) return;
@@ -179,7 +180,7 @@ export function conversation(preview, refresh) {
   $("#ask").onsubmit = async (e) => {
     e.preventDefault();
     const text = question.value.trim();
-    if (!text || question.disabled) return;
+    if (archived || !text || question.disabled) return;
     if (!$("#chat").dataset.ready) {
       progress.textContent = "资料库尚未就绪，请稍后重试";
       return;
@@ -199,11 +200,10 @@ export function conversation(preview, refresh) {
     trace.append(caption);
     let count = 0;
     let url = "assistant",
-      body = { ...context(), text, consent: consent.checked };
+      body = { ...context(), text };
     try {
       for (let step = 1; ; step++) {
-        progress.textContent =
-          "第 " + step + " 步 · " + (model.value ? "正在决策" : "本地执行");
+        progress.textContent = "第 " + step + " 步 · 正在决策";
         const event = await api(url, body);
         if (event.compressed) message("已压缩早期上下文 · 完整历史仍保留");
         if (stopped && event.next) {
@@ -250,7 +250,6 @@ export function conversation(preview, refresh) {
     } finally {
       if (count) caption.textContent = "检索过程 · " + count + " 步";
       busy(false);
-      consent.checked = false;
       stop.hidden = true;
       $("#send").hidden = false;
       progress.textContent = "移动前需确认";

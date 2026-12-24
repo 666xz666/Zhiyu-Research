@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from src.llm import create_provider, create_vision_provider
+from src.llm.settings import configured_provider
 from src.parsers.visuals import visual
 from src.retrieval.search import Mode, Search
 from src.services.jobs import Jobs
@@ -84,7 +85,9 @@ def tasks(
         kind = body.kind
         cloud = body.provider is not None
         text = body.text.strip()
-        if cloud and (not body.consent or kind == "similar"):
+        if cloud and (
+            kind == "similar" or (body.provider != "agent" and not body.consent)
+        ):
             raise HTTPException(403, "任务缺少云端授权或仅支持本地执行")
         if kind != "similar" and not text:
             raise ValueError("请输入问题或研究主题")
@@ -150,12 +153,19 @@ def tasks(
                     )
             if kind == "vision":
                 return {
-                    "answer": answer(image, create_vision_provider(body.provider), text)
+                    "answer": answer(
+                        image,
+                        create_vision_provider(configured_provider(body.provider)),
+                        text,
+                    )
                 }
             if not sources:
                 raise ValueError("没有可用证据，请先导入相关论文")
             points = analyze(
-                kind, text, sources, create_provider(body.provider) if cloud else None
+                kind,
+                text,
+                sources,
+                create_provider(configured_provider(body.provider)) if cloud else None,
             )
             if not points:
                 raise ValueError("证据不足，无法生成报告")

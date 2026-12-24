@@ -136,11 +136,11 @@ def test_cloud_failure_preserves_file(tmp_path, run, monkeypatch):
     """批量分类遇到鉴权错误时保留原文件，错误信息不得泄漏密钥。"""
     import httpx
 
-    from src.llm import deepseek
+    from src.llm import chat_completions
 
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-placeholder")
     monkeypatch.setattr(
-        deepseek.httpx,
+        chat_completions.httpx,
         "post",
         lambda *a, **kw: httpx.Response(401, text="sk-placeholder"),
     )

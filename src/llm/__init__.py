@@ -4,9 +4,11 @@ from collections.abc import Callable
 
 from src.llm.base import LanguageModel, VisionModel
 from src.llm.deepseek import DeepSeekClient
+from src.llm.settings import compatible_client
 
 PROVIDERS: dict[str, Callable[[], LanguageModel | VisionModel]] = {
-    "deepseek": DeepSeekClient
+    "deepseek": DeepSeekClient,
+    "compatible": compatible_client,
 }
 
 

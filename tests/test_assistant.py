@@ -66,6 +66,10 @@ def test_feedback(tmp_path, monkeypatch):
                 return Completion({"tool": "find", "args": {"query": "Cedar"}})
             item = observations[0]["result"][0]
             assert "id" not in item
+            if "移到" in data["request"]:
+                return Completion(
+                    {"tool": "move", "args": {"ref": item["ref"], "folder": "待读"}}
+                )
             return Completion(
                 {
                     "tool": "finish",
@@ -97,8 +101,8 @@ def test_feedback(tmp_path, monkeypatch):
             "text": "查资料",
             "provider": "stub",
         }
-        assert c.post("/api/assistant", json=body).status_code == 403
-        body["consent"] = True
+        monkeypatch.setenv("MULTIMODAL_LLM_PROVIDER", "stub")
+        body["provider"] = "agent"
 
         def start():
             return (
@@ -112,12 +116,12 @@ def test_feedback(tmp_path, monkeypatch):
         assert len(c.post("/api/threads", json=body).json()) == 1
         assert c.post(start() + "?stop=true").json()["done"]
         assert c.post("/api/history", json=body).json()[-1]["answer"] == "已停止"
-        body.update(provider=None, text="把 Cedar.pdf 移到 待读")
+        body.update(text="把 Cedar.pdf 移到 待读")
         event = c.post(start()).json()
         token = event["move"]["token"]
         assert path.exists()
         assert not c.post("/api/moves/" + token).json()["moved"]
-        assert "已取消" in c.post("/api/history", json=body).json()[0]["answer"]
+        assert "已取消" in c.post("/api/history", json=body).json()[-1]["answer"]
 
 
 def test_model_context_and_restore(tmp_path, monkeypatch):
@@ -134,7 +138,6 @@ def test_model_context_and_restore(tmp_path, monkeypatch):
         "session": str(uuid4()),
         "thread": str(uuid4()),
         "provider": "stub",
-        "consent": True,
     }
 
     def client():
@@ -180,7 +183,6 @@ print(1)
     body = {
         "session": str(uuid4()),
         "provider": "stub",
-        "consent": True,
         "text": "对比",
     }
     with TestClient(
@@ -201,3 +203,53 @@ print(1)
             tag in html for tag in ("<img", "<script", 'href="/', 'href="javascript:')
         )
         assert 'rel="noopener noreferrer"' in html
+
+
+def test_compatible_agent(tmp_path, monkeypatch):
+    """验证无勾选调用、独立密钥、服务切换隔离和配置缺失时禁止回退。"""
+    import json
+
+    import httpx
+
+    monkeypatch.setenv("MULTIMODAL_LLM_PROVIDER", "compatible")
+    monkeypatch.setenv("MULTIMODAL_LLM_BASE_URL", "https://example.org/v1/")
+    monkeypatch.setenv("MULTIMODAL_LLM_MODEL", "test-model")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-not-for-this-service")
+    monkeypatch.delenv("MULTIMODAL_LLM_API_KEY", raising=False)
+    calls = []
+
+    def post(url, **kwargs):
+        calls.append(url)
+        assert kwargs["headers"]["Authorization"] == "Bearer independent"
+        assert not kwargs["follow_redirects"] and not kwargs["trust_env"]
+        assert kwargs["json"]["model"] == "test-model"
+        assert "thinking" not in kwargs["json"]
+        command = {"tool": "finish", "args": {"text": "回答"}}
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {"content": json.dumps(command)},
+                    }
+                ]
+            },
+        )
+
+    monkeypatch.setattr(httpx, "post", post)
+    body = {"session": str(uuid4()), "provider": "agent", "text": "测试"}
+    with TestClient(
+        create_app(lambda _: None, db=tmp_path),
+        base_url="http://127.0.0.1",
+        headers={"X-Zhiyu": "workspace"},
+    ) as c:
+        assert c.post("/api/assistant", json=body).status_code == 400
+        monkeypatch.setenv("MULTIMODAL_LLM_API_KEY", "independent")
+        assert c.post("/api/assistant", json=body).json()["text"] == "回答"
+        assert len(c.post("/api/history", json=body).json()) == 1
+        monkeypatch.setenv("MULTIMODAL_LLM_BASE_URL", "https://other.example/v1")
+        assert not c.post("/api/history", json=body).json()
+        monkeypatch.setenv("MULTIMODAL_LLM_BASE_URL", "http://other.example/v1")
+        assert c.post("/api/assistant", json=body).status_code == 400
+        assert calls == ["https://example.org/v1/chat/completions"]

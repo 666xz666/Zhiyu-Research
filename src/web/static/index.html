@@ -94,10 +94,8 @@
       <div class="studio">
         <div class="bar">
           <h2>研究助手</h2>
-          <select aria-label="执行方式" id="model">
-            <option value="">本地规则</option>
-            <option value="deepseek">DeepSeek Agent</option>
-          </select>
+          <small id="archive" hidden>历史记录 · 只读</small>
+
           <button id="clear">清除会话</button>
         </div>
         <div id="thread" aria-live="polite"></div>
@@ -110,14 +108,9 @@
             rows="2"
             placeholder="描述任务或继续追问，Shift + Enter 换行"
           ></textarea>
-          <div id="permission" hidden>
-            <label
-              ><input type="checkbox" id="consent" /> 同意本轮向 DeepSeek
-              发送问题、当前会话历史（超过 12000
-              字符预算时自动压缩）和工具结果（含文件名、最多 30 段原文，每段最多
-              600 字符）。最多 7 次决策，可能计费。</label
-            >
-          </div>
+          <small class="modelNote"
+            >问题、会话上下文和检索结果会发送至已配置的模型服务，可能计费。</small
+          >
           <div class="bar">
             <small id="progress" role="status">移动前需确认</small>
             <button type="button" id="stop" hidden>停止</button>
@@ -203,7 +196,7 @@
       <label for="engine">处理方式</label>
       <select id="engine">
         <option value="">本地处理</option>
-        <option value="deepseek">DeepSeek</option>
+        <option value="agent">模型服务</option>
       </select>
       <div id="alternatives">
         <label for="options">候选答案（至少两项，用逗号分隔）</label>
@@ -214,9 +207,7 @@
         />
       </div>
       <p id="modeHint"></p>
-      <label id="allowCloud" hidden
-        ><input type="checkbox" id="taskConsent" /><span></span
-      ></label>
+      <p id="allowCloud" hidden></p>
       <p id="taskError" role="alert"></p>
       <button class="primary" id="queue">提交后台任务</button>
     </form>

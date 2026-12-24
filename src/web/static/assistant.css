@@ -227,3 +227,10 @@
 .markdown > :last-child {
   margin-bottom: 0;
 }
+.modelNote,
+#archive {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0 0 6px;
+}
