@@ -10,6 +10,7 @@
     rel="stylesheet"
     href="./desktop.css"
   />
+  <link rel="stylesheet" href="./assistant.css" />
   <header>
     <div class="wrap bar">
       <strong
@@ -20,10 +21,9 @@
         >知屿</strong
       >
       <nav>
-        <button data-tab="papers" class="on">论文库</button
+        <button data-tab="chat" class="on">研究助手</button
+        ><button data-tab="papers">论文库</button
         ><button data-tab="images">图片库</button
-        ><button data-tab="chat">文献对话</button
-        ><button data-tab="agent">指令助手</button
         ><button id="jobsOpen">任务中心<span id="jobCount"></span></button>
       </nav>
       <div class="actions">
@@ -86,33 +86,45 @@
     </section>
     <div id="notice" role="status"></div>
     <section id="chat" hidden>
-      <div class="bar">
-        <h2>文献对话</h2>
-        <select aria-label="回答方式" id="model">
-          <option value="">本地摘录</option>
-          <option value="deepseek">DeepSeek</option></select
-        ><button id="clear">清除会话</button>
-      </div>
-      <p>本机按模型保存最近三轮问答，后续提问会参考这些记录。</p>
-      <div id="thread" aria-live="polite"></div>
-      <form id="ask">
-        <div id="permission" hidden>
-          <label
-            ><input type="checkbox" id="consent" /> 同意在本次对话中向 DeepSeek
-            发送问题、最近三轮上下文及最多三段论文原文，每段最多 1000
-            字符，可能计费。</label
-          >
-        </div>
+      <aside>
+        <button id="newThread">＋ 新对话</button>
+        <h3>最近对话</h3>
+        <div id="threads"></div>
+      </aside>
+      <div class="studio">
         <div class="bar">
-          <input
+          <h2>研究助手</h2>
+          <select aria-label="执行方式" id="model">
+            <option value="">本地规则</option>
+            <option value="deepseek">DeepSeek Agent</option>
+          </select>
+          <button id="clear">清除会话</button>
+        </div>
+        <div id="thread" aria-live="polite"></div>
+        <form id="ask">
+          <textarea
             id="question"
-            aria-label="论文问题"
+            aria-label="任务描述"
             required
             maxlength="1000"
-            placeholder="输入研究问题或继续追问…"
-          /><button class="primary" id="send">发送 ↑</button>
-        </div>
-      </form>
+            rows="2"
+            placeholder="描述任务或继续追问，Shift + Enter 换行"
+          ></textarea>
+          <div id="permission" hidden>
+            <label
+              ><input type="checkbox" id="consent" /> 同意本轮向 DeepSeek
+              发送问题、当前会话历史（超过 12000
+              字符预算时自动压缩）和工具结果（含文件名、最多 30 段原文，每段最多
+              600 字符）。最多 7 次决策，可能计费。</label
+            >
+          </div>
+          <div class="bar">
+            <small id="progress" role="status">移动前需确认</small>
+            <button type="button" id="stop" hidden>停止</button>
+            <button class="primary" id="send">发送 ↑</button>
+          </div>
+        </form>
+      </div>
     </section>
     <div class="bar tools">
       <h2 aria-live="polite"></h2>

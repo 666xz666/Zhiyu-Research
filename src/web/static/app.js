@@ -10,11 +10,9 @@ const results = $("#results"),
 const tabs = {
   papers: ["论文库", "按主题、概念或研究问题检索论文"],
   images: ["图片库", "描述画面，例如「草地上的长颈鹿」"],
-  chat: ["文献对话", ""],
-  agent: ["指令助手", "先查论文 Transformer，然后总结第一篇"],
 };
 let items = [],
-  tab = "papers",
+  tab = "chat",
   revision = 0,
   current,
   page;
@@ -23,7 +21,7 @@ function preview(item) {
   modal.showModal();
   showPage(item.page || 1);
 }
-const showChat = conversation(preview);
+const showChat = conversation(preview, refresh);
 workbench(
   () => items,
   () => ({ ...current, page }),
@@ -97,14 +95,20 @@ async function render(query = "", refresh = false) {
   $("#paperActions").hidden = tab !== "papers";
   results.hidden = chat;
   if (chat) {
-    if (refresh) items = await api("library");
+    if (refresh) {
+      try {
+        items = await api("library");
+        $("#chat").dataset.ready = "true";
+      } catch (e) {
+        $("#notice").textContent = e.message;
+      }
+    }
     return;
   }
-  const agent = tab === "agent",
-    images = tab === "images";
+  const images = tab === "images";
   $("h1").textContent = tabs[tab][0];
   input.placeholder = tabs[tab][1];
-  $("#go").textContent = agent ? "执行" : "搜索";
+  $("#go").textContent = "搜索";
   $(".tools h2").textContent = "正在处理…";
   results.className = images ? "images" : "";
   results.replaceChildren();
@@ -115,36 +119,9 @@ async function render(query = "", refresh = false) {
       items = data;
     }
     let rows = items.filter((x) => x.images === images);
-    $("#desc").textContent = agent
-      ? "本地只读工具 · 检索论文、查找图片、提取摘要"
-      : images
-        ? "已索引 " + rows.length + " 张图片 · 自然语言搜图"
-        : "已索引 " + rows.length + " 篇论文 · 语义与关键词混合检索";
-    if (agent) {
-      if (!query) {
-        $(".tools h2").textContent = "示例任务";
-        for (const example of [
-          tabs.agent[1],
-          "搜图片 雪山；查论文 多模态学习",
-        ]) {
-          const button = node("button", example);
-          button.className = "card";
-          button.onclick = () => {
-            input.value = example;
-            render(example);
-          };
-          results.append(button);
-        }
-        return;
-      }
-      const steps = await api("agent", { text: query });
-      if (id !== revision) return;
-      $(".tools h2").textContent = "已完成 " + steps.length + " 步";
-      steps.forEach((s, i) =>
-        results.append(node("article", i + 1 + ". " + s.tool + "\n" + s.text)),
-      );
-      return;
-    }
+    $("#desc").textContent = images
+      ? "已索引 " + rows.length + " 张图片 · 自然语言搜图"
+      : "已索引 " + rows.length + " 篇论文 · 语义与关键词混合检索";
     if (query) {
       const hits = await api("search", { text: query, images });
       if (id !== revision) return;
@@ -183,6 +160,6 @@ $("#reset").onclick = () => {
   input.value = "";
   render("", true);
 };
-render();
+render("", true);
 for (const close of document.querySelectorAll("[data-dismiss]"))
   close.onclick = () => close.closest("dialog").close();

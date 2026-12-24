@@ -31,7 +31,7 @@ fn main() {
                 window = window
                     .visible(false)
                     .on_page_load(|win, _| {
-                        let _ = win.eval(r#"const check=setInterval(()=>{if(document.querySelector('.tools h2')?.textContent.includes('全部论文')){clearInterval(check);document.title='zhiyu-smoke-ok'}},150)"#);
+                        let _ = win.eval(r#"const check=setInterval(()=>{if(document.querySelector('#chat')?.dataset.ready==='true'){clearInterval(check);document.title='zhiyu-smoke-ok'}},150)"#);
                     })
                     .on_document_title_changed(|window, title| {
                         if title == "zhiyu-smoke-ok" {

@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from src.agent.loop import Run
 from src.llm import create_provider
 from src.retrieval.search import Mode, Search
 from src.services.files import Move, import_copy
@@ -31,6 +32,7 @@ class Session(BaseModel):
     """会话名称限定在独立的 Web 命名空间。"""
 
     session: UUID
+    thread: UUID | None = None
     provider: str | None = None
 
 
@@ -60,7 +62,7 @@ def actions(
         工作台操作路由。
     """
     router = APIRouter(prefix="/api")
-    pending: dict[str, tuple[float, str, Move]] = {}
+    pending: dict[str, tuple[float, str, Move, tuple[Dialogue, str] | None]] = {}
 
     def ingest(name: str, data: bytes):
         """在工作线程中串行写入向量库。"""
@@ -83,6 +85,10 @@ def actions(
     @router.post("/moves")
     def preview(body: Preview):
         """签发两分钟内有效的单次确认编号。"""
+        return prepare(body)
+
+    def prepare(body: Preview, record: tuple[Dialogue, str] | None = None):
+        """仅由服务端绑定会话，单独预览不写入对话。"""
         with lock:
             for key in list(pending):
                 if pending[key][0] <= monotonic():
@@ -92,7 +98,7 @@ def actions(
                 raise HTTPException(404, "请刷新资料库")
             action = Move.prepare(source, body.folder)
             token = uuid4().hex
-            pending[token] = (monotonic() + 120, body.id, action)
+            pending[token] = (monotonic() + 120, body.id, action, record)
             return {"token": token, "source": str(source), "target": str(action.target)}
 
     @router.post("/moves/{token}")
@@ -102,28 +108,94 @@ def actions(
             entry = pending.pop(token, None)
             if not entry or entry[0] <= monotonic():
                 raise HTTPException(409, "计划已过期，请重新预览")
-            _, key, action = entry
+            _, key, action, record = entry
             if confirm:
                 if files.get(key) != action.source:
                     raise HTTPException(409, "源文件已改变")
                 action.apply(store(action.source.suffix.lower() != ".pdf").index)
                 files[key] = action.target
+            if record:
+                session, turn = record
+                session.complete(
+                    turn, ("已移动 " if confirm else "已取消移动 ") + action.source.name
+                )
             return {"moved": confirm}
 
     def dialogue(body: Session) -> Dialogue:
         """按客户端会话和模型隔离本地记录。"""
-        return Dialogue(db, "web-" + body.session.hex, body.provider)
+        suffix = "-" + body.thread.hex if body.thread else ""
+        return Dialogue(db, "web-" + body.session.hex + suffix, body.provider)
+
+    @router.post("/threads")
+    def threads(body: Session):
+        """按浏览器身份获取当前模型的会话目录。"""
+        return dialogue(body.model_copy(update={"thread": None})).threads()
 
     @router.post("/history")
     def history(body: Session):
-        """恢复同一提供方最近三轮上下文。"""
-        return dialogue(body).recent()
+        """恢复当前会话完整历史。"""
+        return dialogue(body).history()
 
     @router.post("/clear")
     def clear(body: Session):
         """清除当前会话全部模型的本地记录。"""
         dialogue(body).clear()
         return {"cleared": True}
+
+    # 每次推进消费旧令牌，防止重复点击或重放产生额外计费。
+    runs: dict[str, tuple[float, Run, Dialogue, str]] = {}
+
+    def advance(run: Run, session: Dialogue, turn: str):
+        """执行一步并签发下一步凭证，移动提案交给独立的人工确认接口。"""
+        event = run.step(store, files, lock)
+        if "proposal" in event:
+            event["move"] = prepare(Preview(**event.pop("proposal")), (session, turn))
+            event["done"] = True
+            session.complete(turn, "已提出移动建议，实际操作需单独确认。")
+        elif event.get("done"):
+            session.complete(
+                turn,
+                event["text"]
+                + "".join(
+                    f"\n[{i['ref']}] {i['name']} {i['quote']}" for i in event["items"]
+                ),
+            )
+        else:
+            with lock:
+                for key in list(runs):
+                    if runs[key][0] <= monotonic():
+                        del runs[key]
+                if len(runs) >= 64:
+                    runs.pop(next(iter(runs)))
+                token = uuid4().hex
+                runs[token] = (monotonic() + 180, run, session, turn)
+                event["next"] = token
+        return event
+
+    @router.post("/assistant")
+    def start(body: Question):
+        """按轮授权，模型和历史在当前资料库内固定。"""
+        if body.provider is not None and not body.consent:
+            raise HTTPException(403, "需要明确同意发送文本")
+        session = dialogue(body)
+        model = create_provider(body.provider) if body.provider is not None else None
+        history, memory = session.context(body.text)
+        turn = session.append(body.text, "任务尚未完成或已中断。")
+        event = advance(Run(body.text, history, model, memory), session, turn)
+        event["compressed"] = bool(memory)
+        return event
+
+    @router.post("/assistant/{token}")
+    def resume(token: str, stop: bool = False):
+        """消费一次性凭证，客户端不能伪造观察结果。"""
+        with lock:
+            entry = runs.pop(token, None)
+        if not entry or entry[0] <= monotonic():
+            raise HTTPException(409, "任务已结束或过期")
+        if stop:
+            entry[2].complete(entry[3], "已停止")
+            return {"done": True}
+        return advance(entry[1], entry[2], entry[3])
 
     @router.post("/chat")
     def chat(body: Question):
