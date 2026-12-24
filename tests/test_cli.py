@@ -530,3 +530,108 @@ def test_workspace_actions(tmp_path, run, monkeypatch):
         assert len(c.post("/api/history", json=chat).json()) == 2
         c.post("/api/clear", json=chat)
         assert c.post("/api/history", json=chat).json() == []
+
+
+def test_background_tasks(tmp_path, run):
+    """通过真实 HTTP 路由验证四种离线任务、云端权限和会话隔离。"""
+    from time import sleep
+    from uuid import uuid4
+
+    from fastapi.testclient import TestClient
+
+    from src.web.server import create_app
+
+    for i, color in enumerate(["red", "blue"]):
+        Image.new("RGB", (16, 16), color).save(tmp_path / f"{color}.png")
+        paper(tmp_path / f"{i}.pdf", f"We propose a vision model for {color} images.")
+    run("index_papers", tmp_path)
+    run("index_images", tmp_path)
+    owner = {"session": str(uuid4())}
+    with TestClient(
+        create_app(cli.library),
+        base_url="http://127.0.0.1:8765",
+        headers={"X-Zhiyu": "workspace"},
+    ) as c:
+        rows = c.get("/api/library").json()
+        red = next(r["id"] for r in rows if r["name"] == "red.png")
+        papers = [r["id"] for r in rows if not r["images"]]
+
+        def submit(**payload):
+            result = c.post("/api/jobs/submit", json={**owner, **payload})
+            assert result.status_code == 202, result.text
+            key = result.json()["id"]
+            for _ in range(200):
+                job = next(
+                    j
+                    for j in c.post("/api/jobs/list", json=owner).json()
+                    if j["id"] == key
+                )
+                if job["status"] not in {"queued", "running"}:
+                    assert job["status"] == "done", job
+                    return job["result"]
+                sleep(0.01)
+            pytest.fail("任务未完成")
+
+        assert submit(kind="similar", ids=[red])["matches"][0]["name"] == "blue.png"
+        assert (
+            "red  1.0000"
+            in submit(kind="vision", ids=[red], text="color?", choices="red,blue")[
+                "answer"
+            ]
+        )
+        assert len(submit(kind="compare", ids=papers, text="vision")["references"]) == 2
+        assert "主题综述" in submit(kind="review", text="vision")["markdown"]
+        assert c.post("/api/jobs/list", json={"session": str(uuid4())}).json() == []
+        assert (
+            c.post(
+                "/api/jobs/submit",
+                json={
+                    **owner,
+                    "kind": "vision",
+                    "ids": [red],
+                    "text": "color?",
+                    "provider": "deepseek",
+                },
+            ).status_code
+            == 403
+        )
+        assert (
+            c.post(
+                "/api/jobs/submit",
+                json={
+                    **owner,
+                    "kind": "compare",
+                    "ids": papers[:1] * 2,
+                    "text": "vision",
+                },
+            ).status_code
+            == 400
+        )
+
+
+def test_task_cancellation():
+    """用事件阻塞首个任务，确认排队任务可以撤回且不会越权执行。"""
+    from threading import Event
+
+    from src.services.jobs import Jobs
+
+    start, release = Event(), Event()
+    jobs = Jobs(2)
+
+    def running():
+        start.set()
+        release.wait(5)
+        return {}
+
+    try:
+        key = jobs.submit("one", "任务一", running)
+        assert start.wait(2)
+        pending = jobs.submit("one", "任务二", lambda: pytest.fail("不应执行"))
+        assert not jobs.remove("one", key) and not jobs.remove("other", pending)
+        with pytest.raises(ValueError):
+            jobs.submit("one", "任务三", dict)
+        assert jobs.remove("one", pending)
+        assert jobs.list_for("one")[0]["status"] == "cancelled"
+    finally:
+        release.set()
+        jobs.shutdown()

@@ -1,6 +1,7 @@
 """仅监听回环地址的本地资料库，浏览器只能引用服务端分配的文件编号。"""
 
 from collections.abc import Callable
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
@@ -19,8 +20,10 @@ from src.config import DATA_HOME, INDEX
 from src.llm.base import LLMError
 from src.parsers.visuals import visual
 from src.retrieval.search import Mode, Search
+from src.services.jobs import Jobs
 from src.services.library import Library
 from src.web.actions import actions
+from src.web.tasks import tasks
 
 STATIC = Path(__file__).parent / "static"
 
@@ -49,12 +52,23 @@ def create_app(
     Returns:
         绑定当前工作台的本地应用。
     """
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    jobs = Jobs()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        """工作台关闭时回收执行器。"""
+        try:
+            yield
+        finally:
+            jobs.shutdown()
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     store = lru_cache(maxsize=2)(library)
     lock = RLock()
     files = {}
     tools = registry(store)
 
+    app.include_router(tasks(store, files, lock, jobs))
     app.include_router(actions(store, files, lock, root, db))
 
     @app.exception_handler(ValueError)
