@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+<linearGradient id="sea" x2=".85" y2="1"><stop stop-color="#38bcae"/><stop offset="1" stop-color="#004749"/></linearGradient>
+<linearGradient id="page" x2=".3" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#a1f1de"/></linearGradient>
+</defs>
+<rect x="76" y="76" width="872" height="872" rx="206" fill="url(#sea)"/>
+<path fill="url(#page)" d="M238 332q0-22 22-14l208 84q19 8 19 29v318l-224-90q-25-10-25-33zm548 0q0-22-22-14l-208 84q-19 8-19 29v318l224-90q25-10 25-33z"/>
+<circle cx="512" cy="284" r="74" fill="#d6f699"/>
+</svg>

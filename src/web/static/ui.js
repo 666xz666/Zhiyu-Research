@@ -1,4 +1,5 @@
 // 所有请求从同一入口发出，桌面壳仅需加载本地同源页面。
+export const apiRoot = new URL("api/", window.location.href).href;
 export const $ = (selector) => document.querySelector(selector);
 export function node(tag, value) {
   const el = document.createElement(tag);
@@ -8,7 +9,7 @@ export function node(tag, value) {
 export async function api(url, body) {
   const file = body instanceof File;
   const response = await fetch(
-    "/api/" + url,
+    apiRoot + url,
     body === undefined
       ? {}
       : {
@@ -35,6 +36,25 @@ export async function api(url, body) {
 
 // 主题与透明效果独立保存，不持久化外发授权。
 export function appearance() {
+  const profile = document.documentElement.dataset;
+  if (profile.session) {
+    localStorage.setItem("conversation", profile.session);
+    localStorage.setItem("theme", profile.appearance);
+    localStorage.setItem("glass", profile.glass);
+  }
+  let saving = Promise.resolve();
+  function persist() {
+    if (!profile.session) return;
+    const settings = {
+      theme: theme.value,
+      glass: localStorage.getItem("glass") || "on",
+    };
+    saving = saving
+      .then(() => api("preferences", settings))
+      .catch(() => {
+        $("#notice").textContent = "桌面外观保存失败";
+      });
+  }
   const system = matchMedia("(prefers-color-scheme: dark)");
   const theme = $("#theme"),
     glass = $("#glass");
@@ -54,6 +74,7 @@ export function appearance() {
   theme.onchange = () => {
     localStorage.setItem("theme", theme.value);
     apply();
+    persist();
   };
   glass.onclick = () => {
     localStorage.setItem(
@@ -61,6 +82,7 @@ export function appearance() {
       glass.getAttribute("aria-pressed") === "true" ? "off" : "on",
     );
     apply();
+    persist();
   };
   system.addEventListener("change", apply);
   apply();

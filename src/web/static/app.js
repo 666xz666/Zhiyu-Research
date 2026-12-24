@@ -1,4 +1,4 @@
-import { $, node, api, appearance } from "./ui.js";
+import { apiRoot, $, node, api, appearance } from "./ui.js";
 import { imports, moves } from "./files.js";
 import { workbench } from "./tasks.js";
 import { conversation } from "./chat.js";
@@ -41,7 +41,7 @@ function card(item) {
   button.className = "card";
   img.loading = "lazy";
   img.alt = "";
-  img.src = "/api/preview/" + item.id + "?small=true";
+  img.src = apiRoot + "preview/" + item.id + "?small=true";
   info.append(
     node("em", item.name + (item.page ? " · 第 " + item.page + " 页" : "")),
   );
@@ -62,7 +62,7 @@ async function showPage(n) {
   $("#reader b").textContent = file.name;
   $("#reader footer span").textContent = "加载中…";
   $("#full").removeAttribute("src");
-  const url = "/api/preview/" + file.id + "?page=" + n;
+  const url = apiRoot + "preview/" + file.id + "?page=" + n;
   try {
     const response = await fetch(url);
     if (!response.ok) throw Error();

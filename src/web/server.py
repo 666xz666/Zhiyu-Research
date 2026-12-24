@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import pymupdf
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -41,6 +41,7 @@ def create_app(
     *,
     root: Path = DATA_HOME / "library",
     db: Path = INDEX,
+    homepage: Callable[[], str] | None = None,
 ) -> FastAPI:
     """创建独立 Web 实例，按需加载索引和模型。
 
@@ -117,7 +118,11 @@ def create_app(
     @app.get("/")
     def home():
         """返回静态工作台。"""
-        return FileResponse(assets / "index.html")
+        return (
+            HTMLResponse(homepage())
+            if homepage
+            else FileResponse(assets / "index.html")
+        )
 
     @app.get("/api/library")
     def catalog():

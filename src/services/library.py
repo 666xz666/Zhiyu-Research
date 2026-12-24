@@ -5,7 +5,8 @@ from pathlib import Path
 
 import numpy as np
 
-from src.embeddings.onnx import Encoder
+from src.config import IMAGES, INDEX, PAPERS
+from src.embeddings.onnx import Encoder, OnnxEncoder
 from src.parsers.files import Passage, passages
 from src.storage.index import Hit, Index
 
@@ -63,3 +64,18 @@ class Library:
         if self.index.empty():
             return []
         return self.index.search(self.encoder.texts([query.strip()]), limit)
+
+
+def open_library(images: bool, directory: Path = INDEX, encoder=OnnxEncoder) -> Library:
+    """装配桌面、命令行与 Web 共享的本地资料库。
+
+    Args:
+        images: 是否选择图片模型和集合。
+        directory: 可写索引目录。
+        encoder: 编码器工厂。
+    Returns:
+        对应媒体类型的资料库。
+    """
+    return Library(
+        encoder(images), Index(directory, IMAGES if images else PAPERS), images
+    )

@@ -44,7 +44,7 @@ Windows PowerShell 中使用 `.venv\Scripts\Activate.ps1` 激活环境。未激�
 
 任务中心按浏览器标识展示上述四类任务。关闭面板或刷新同源页面不影响执行。单个服务进程串行执行后台任务，共保留最多 32 条记录，达到上限后优先回收最早的已结束任务。排队中可取消，运行中无法撤回，已结束可移除。记录只保存在内存中，重启前应下载需要保留的报告。文件导入和多轮对话在各自界面中处理。
 
-### 前端构建与桌面客户端
+### 前端构建
 
 开发环境使用 Node.js 24 和 npm，前端依赖锁定在 `src/web/package-lock.json`。以下命令在仓库根目录执行，构建前先停止占用同一端口的服务。
 
@@ -55,12 +55,34 @@ npm --prefix src/web run build
 python main.py web --built
 ```
 
-Vite 输出至 `src/web/dist`，运行构建产物只需 Python 后端和静态文件。桌面打包建议使用 Tauri 窗口加载同源本地页面，由独立的 Python 子进程提供界面和 API。桌面启动器仍需完成以下工作。
+Vite 输出至 `src/web/dist`。独立 Web 模式仅检查本机来源，适用于可信本机环境。
 
-1. 按目标平台打包 Python 运行时、Chroma、ONNX Runtime、PyMuPDF 和前端产物。排除私有资料、密钥、索引及开发依赖。模型按需下载或另行分发。
-2. 在启动子进程前设置 `MULTIMODAL_HOME` 指向用户可写应用数据目录，例如 macOS 的 `~/Library/Application Support/Zhiyu`。单独设置的 `MULTIMODAL_MODELS` 和 `MULTIMODAL_INDEX` 优先级更高。已有资料库需显式选择原目录或迁移，原文件路径改变后需重新索引。
-3. 使用 `--port 0` 分配空闲端口，通过启动器通信通道传递实际端口和随机会话凭据，轮询 `/api/health`，窗口关闭时回收子进程。当前 Web 服务只绑定 127.0.0.1，检查来源但没有本机进程级鉴权。
-4. 桌面端可通过系统文件选择器授权原路径建库，浏览器保留副本导入。文件移动复用 `src/services/files.py` 中的计划与确认机制。由桌面端管理稳定的会话编号和外观偏好，避免随机端口导致浏览器存储隔离。密钥接入系统凭据存储。发布前验证离线启动、升级迁移、签名与公证。
+## macOS 桌面客户端
+
+`dist/Zhiyu.app` 可直接打开。磁盘镜像 `dist/Zhiyu-macOS-arm64.dmg` 包含应用及 Applications 快捷方式，安装时将应用拖入 Applications。当前目标为 Apple Silicon，最低系统设为 macOS 14，与所用 ONNX Runtime 动态库的最低要求一致。应用使用本地 ad hoc 签名，未使用 Developer ID 签名或进行 Apple 公证。
+
+应用内置 Web 界面和独立 Python 运行环境，运行时无需系统 Python、Node.js、Rust 或单独启动 Web 服务。安装包不含论文、图片、权重、索引或密钥。空资料库可以离线打开，首次使用编码模型时会下载对应权重。DeepSeek 仍由后端按需读取环境变量或仓库外的密钥文件，桌面端不保存云端授权。
+
+### 数据与进程
+
+- 默认数据目录为 `~/Library/Application Support/com.xz.zhiyu/`，可由 `MULTIMODAL_HOME` 覆盖。相对目录 `library/`、`indexes/`、`models/` 分别存放导入副本、索引和模型。外观与会话编号保存在 `desktop.json`。
+- 桌面端默认使用独立资料库。下列命令仅复用开发目录的模型缓存，保留独立的桌面索引。使用自定义 `MULTIMODAL_INDEX` 时，应避免多个进程同时写入同一 Chroma 目录。
+- Tauri 在启动时通过标准管道接收动态回环地址和随机路径，健康检查通过后加载系统 WebView。主窗口仅允许当前服务的页面导航。关闭应用后管道通知子进程退出，超时则回收该进程。
+- 资料导入使用系统文件选择器和现有副本导入流程。原路径授权、系统钥匙串、自动升级及其他平台安装包尚未实现。
+
+```bash
+MULTIMODAL_MODELS="$PWD/models" dist/Zhiyu.app/Contents/MacOS/zhiyu
+```
+
+### 从源码构建
+
+构建环境需要 Apple Command Line Tools、Rust stable、Node.js、npm 和 uv。Python 依赖使用清华 PyPI 镜像，npm 依赖由各自锁文件固定，Cargo 镜像仅在 `desktop/` 目录生效。仓库根目录执行以下命令。
+
+```bash
+uv run --locked --group desktop python desktop/build.py --dmg
+```
+
+省略 `--dmg` 只构建应用。构建脚本按锁文件安装 Web 和 Tauri 依赖，使用 PyInstaller 收集后端，校验应用签名并在临时数据目录中离线启动原生窗口。测试检测论文列表渲染并自动关窗。构建目录和交付产物不提交至 Git。其他平台可用 `--resources-only` 单独构建前端与本机 Python 服务，安装器需在相应系统继续验证。
 
 ## 使用方法
 
@@ -196,6 +218,9 @@ python main.py organize_papers tmp/inbox --topics "CV,NLP,RL" --deepseek --dry-r
 | 模块 | 职责 |
 | --- | --- |
 | main.py、src/cli | Typer 命令入口、参数校验、Rich 错误提示 |
+| desktop/src-tauri | 桌面窗口、导航范围、启动握手与子进程生命周期 |
+| desktop/build.py、desktop/backend.spec | 前后端打包、签名、原生启动验证及磁盘镜像 |
+| src/desktop.py、src/web | 桌面访问隔离、工作台 API、静态页面和后台任务 |
 | src/config | 默认路径、索引集合名 |
 | src/parsers | PyMuPDF 解析、页内重叠分块、位图提取、页面渲染和文件扫描 |
 | src/embeddings | ONNX Runtime CPU 推理、BGE-M3 文本编码和 SigLIP 2 Base 图文编码 |

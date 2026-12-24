@@ -1,5 +1,5 @@
 // 后台任务只在有未结束任务时轮询，切换资料库不影响任务生命周期。
-import { $, node, api } from "./ui.js";
+import { apiRoot, $, node, api } from "./ui.js";
 const states = {
   queued: "排队中",
   running: "运行中",
@@ -56,7 +56,7 @@ function matches(rows, preview) {
   for (const item of rows) {
     const button = action("", () => preview(item)),
       image = node("img");
-    image.src = "/api/preview/" + item.id + "?small=true";
+    image.src = apiRoot + "preview/" + item.id + "?small=true";
     image.alt = item.name;
     button.append(
       image,

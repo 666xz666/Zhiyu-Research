@@ -19,7 +19,7 @@ from src.llm.base import LLMError
 from src.parsers.files import scan
 from src.retrieval.images import photo_prompt
 from src.retrieval.search import Mode, Search
-from src.services.library import Library
+from src.services.library import Library, open_library
 from src.services.organizer import LocalClassifier, Organizer, parse_topics
 from src.services.reading import SUMMARY, Evidence, read, retrieve, select_sections
 from src.services.research import comparison
@@ -52,9 +52,7 @@ Preview = Annotated[bool, typer.Option("--dry-run", help="仅预览，不移动�
 
 def library(images: bool) -> Library:
     """根据媒体类型装配独立的模型和集合。"""
-    return Library(
-        OnnxEncoder(images), Index(INDEX, IMAGES if images else PAPERS), images
-    )
+    return open_library(images, INDEX, OnnxEncoder)
 
 
 def batch(files: list[Path], action: Callable[[Path], str]) -> None:
