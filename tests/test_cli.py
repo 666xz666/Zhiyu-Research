@@ -454,3 +454,79 @@ def test_web_workspace(tmp_path, run):
             == 400
         )
         assert source.exists()
+
+
+def test_workspace_actions(tmp_path, run, monkeypatch):
+    """覆盖浏览器导入、确认失效、跨模型隔离及引用回跳。"""
+    from uuid import uuid4
+
+    from fastapi.testclient import TestClient
+
+    from src.llm import PROVIDERS
+    from src.llm.base import Completion
+    from src.web.server import create_app
+
+    calls = []
+
+    class Stub:
+        def generate(self, system, data, max_tokens):
+            calls.append(data)
+            return Completion(
+                {"claims": [{"id": 1, "quote": "vision model", "text": "视觉模型"}]}
+            )
+
+    monkeypatch.setitem(PROVIDERS, "stub", Stub)
+    root = tmp_path / "library"
+    api = create_app(cli.library, root=root, db=tmp_path / "db")
+    pdf = paper(tmp_path / "a.pdf", "We propose a vision model for dogs.")
+    with TestClient(api, base_url="http://127.0.0.1:8765") as c:
+        assert (
+            c.post("/api/import?name=a.pdf", content=pdf.read_bytes()).status_code
+            == 403
+        )
+        c.headers["X-Zhiyu"] = "workspace"
+        for name in ("../a.pdf", "a.exe"):
+            assert (
+                c.post(
+                    "/api/import", params={"name": name}, content=pdf.read_bytes()
+                ).status_code
+                == 400
+            )
+        assert (
+            c.post("/api/import?name=a.pdf", content=pdf.read_bytes()).json()["name"]
+            == "a.pdf"
+        )
+        assert (
+            c.post("/api/import?name=a.pdf", content=pdf.read_bytes()).json()["name"]
+            is None
+        )
+        item = c.get("/api/library").json()[0]
+        body = {"id": item["id"], "folder": "CV"}
+        assert c.post("/api/moves", json={**body, "folder": ".."}).status_code == 400
+
+        def prepare():
+            return "/api/moves/" + c.post("/api/moves", json=body).json()["token"]
+
+        url = prepare()
+        assert not c.post(url).json()["moved"]
+        assert c.post(url + "?confirm=true").status_code == 409
+        src = root / "papers/a.pdf"
+        url = prepare()
+        src.write_bytes(b"changed")
+        assert c.post(url + "?confirm=true").status_code == 400
+        src.write_bytes(pdf.read_bytes())
+        assert c.post(prepare() + "?confirm=true").json()["moved"]
+        assert (root / "papers/CV/a.pdf").exists() and not src.exists() and pdf.exists()
+        chat = {"session": str(uuid4()), "text": "vision"}
+        assert c.post("/api/chat", json=chat).json()[0]["id"] == item["id"]
+        chat["provider"] = "stub"
+        assert c.post("/api/chat", json=chat).status_code == 403
+        chat["consent"] = True
+        for _ in range(2):
+            assert c.post("/api/chat", json=chat).json()[0]["page"] == 1
+        assert (
+            "history" not in calls[0] and calls[1]["history"][0]["answer"] == "视觉模型"
+        )
+        assert len(c.post("/api/history", json=chat).json()) == 2
+        c.post("/api/clear", json=chat)
+        assert c.post("/api/history", json=chat).json() == []

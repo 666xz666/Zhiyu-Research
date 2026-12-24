@@ -390,7 +390,7 @@ def agent(request: str, llm: Provider = None, plan_only: bool = False) -> None:
 def web(
     port: Annotated[int, typer.Option(min=0, max=65535)] = 8765, built: bool = False
 ) -> None:
-    """启动仅供本机访问的只读资料库。"""
+    """启动仅供本机访问的资料库工作台。"""
     import uvicorn
 
     from src.web.server import STATIC, create_app

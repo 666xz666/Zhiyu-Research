@@ -1,21 +1,14 @@
 """资料库工具与确认边界。仅处理已索引且仍在本机的文件。"""
 
-import hashlib
 from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 
 from src.agent.core import Result, Step, Tool
 from src.retrieval.search import Mode, Search
+from src.services.files import Move
 from src.services.library import Library
-from src.services.organizer import destination, move_file, parse_topics
 from src.services.reading import SUMMARY, extract, select_sections
-
-
-def fingerprint(path: Path) -> str:
-    """计算文件内容摘要，检测确认期间的内容变化。"""
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def registry(
@@ -78,25 +71,11 @@ def registry(
     def move(step: Step, previous: Result) -> Result:
         """确认具体路径后重验源文件和目标目录，索引更新失败时回滚。"""
         source, lib = locate(step.query)
-        if parse_topics(step.folder) != [step.folder]:
-            raise ValueError("每次只允许一个子目录")
-        target = destination(source, source.parent, step.folder)
-        stamp = fingerprint(source)
-        if not confirm or not confirm(source, target):
+        action = Move.prepare(source, step.folder)
+        if not confirm or not confirm(source, action.target):
             return Result("已取消，文件未移动")
-        if (
-            source.resolve() != source
-            or fingerprint(source) != stamp
-            or destination(source, source.parent, step.folder) != target
-        ):
-            raise ValueError("文件或目录已发生变化，请重新规划")
-        move_file(source, target)
-        try:
-            lib.index.relocate(source, target)
-        except Exception:
-            move_file(target, source)
-            raise
-        return Result(f"已移动至 {target}")
+        action.apply(lib.index)
+        return Result(f"已移动至 {action.target}")
 
     tools = {
         "papers": Tool(

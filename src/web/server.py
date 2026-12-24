@@ -9,15 +9,18 @@ from uuid import uuid4
 
 import pymupdf
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from src.agent.core import execute, plan
 from src.agent.workspace import registry
+from src.config import DATA_HOME, INDEX
+from src.llm.base import LLMError
 from src.parsers.visuals import visual
 from src.retrieval.search import Mode, Search
 from src.services.library import Library
+from src.web.actions import actions
 
 STATIC = Path(__file__).parent / "static"
 
@@ -29,20 +32,43 @@ class Query(BaseModel):
     images: bool = False
 
 
-def create_app(library: Callable[[bool], Library], assets: Path = STATIC) -> FastAPI:
+def create_app(
+    library: Callable[[bool], Library],
+    assets: Path = STATIC,
+    *,
+    root: Path = DATA_HOME / "library",
+    db: Path = INDEX,
+) -> FastAPI:
     """创建独立 Web 实例，按需加载索引和模型。
 
     Args:
         library: 现有资料库构造入口。
         assets: 前端源码目录或独立构建产物。
+        root: 受管副本目录。
+        db: 对话存储目录。
     Returns:
-        仅注册只读任务的本地应用。
+        绑定当前工作台的本地应用。
     """
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     store = lru_cache(maxsize=2)(library)
     lock = RLock()
     files = {}
     tools = registry(store)
+
+    app.include_router(actions(store, files, lock, root, db))
+
+    @app.exception_handler(ValueError)
+    @app.exception_handler(LLMError)
+    @app.exception_handler(OSError)
+    @app.exception_handler(RuntimeError)
+    async def failure(request: Request, error: Exception):
+        """对外仅展示业务错误，避免回传技术栈和网络响应。"""
+        detail = (
+            str(error)
+            if isinstance(error, (ValueError, LLMError))
+            else "处理失败，请检查文件格式、权限和模型配置"
+        )
+        return JSONResponse({"detail": detail}, status_code=400)
 
     @app.middleware("http")
     async def local(request: Request, call_next):
@@ -53,6 +79,13 @@ def create_app(library: Callable[[bool], Library], assets: Path = STATIC) -> Fas
             not in {"none", "same-origin"}
             or request.headers.get("origin", str(request.base_url).rstrip("/"))
             != str(request.base_url).rstrip("/")
+        ):
+            return Response(status_code=403)
+        # 写操作和计费请求必须由同源应用主动发起，普通表单无法附加该请求头。
+        if (
+            request.method == "POST"
+            and request.url.path not in {"/api/search", "/api/agent"}
+            and request.headers.get("x-zhiyu") != "workspace"
         ):
             return Response(status_code=403)
         response = await call_next(request)
