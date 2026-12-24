@@ -1,3 +1,4 @@
+import { catalog } from "./catalog.js";
 import { desktop } from "./desktop.js";
 import { apiRoot, $, node, api, appearance } from "./ui.js";
 import { imports, moves } from "./files.js";
@@ -22,8 +23,10 @@ function preview(item) {
   showPage(item.page || 1);
 }
 const showChat = conversation(preview, refresh);
+const browser = catalog(card, preview, () => render(input.value.trim()));
 workbench(
   () => items,
+  browser.selection,
   () => ({ ...current, page }),
   preview,
 );
@@ -93,7 +96,7 @@ async function render(query = "", refresh = false) {
   $(".hero").hidden = chat;
   $(".tools").hidden = chat;
   $("#paperActions").hidden = tab !== "papers";
-  results.hidden = chat;
+  $("#browse").hidden = results.hidden = chat;
   if (chat) {
     if (refresh) {
       try {
@@ -123,10 +126,16 @@ async function render(query = "", refresh = false) {
       ? "已索引 " + rows.length + " 张图片 · 自然语言搜图"
       : "已索引 " + rows.length + " 篇论文 · 语义与关键词混合检索";
     if (query) {
-      const hits = await api("search", { text: query, images });
+      const hits = await api("search", {
+        text: query,
+        images,
+        mode: $("#searchMode").value,
+        limit: null,
+      });
       if (id !== revision) return;
+      const byId = new Map(rows.map((x) => [x.id, x]));
       rows = hits.map((hit) => ({
-        ...rows.find((row) => row.id === hit.id),
+        ...byId.get(hit.id),
         ...hit,
       }));
     }
@@ -134,9 +143,7 @@ async function render(query = "", refresh = false) {
       (query ? "检索结果" : images ? "全部图片" : "全部论文") +
       " · " +
       rows.length;
-    results.append(...rows.map(card));
-    if (!rows.length)
-      results.append(node("p", "暂无资料，点击右上角导入文件。"));
+    browser.show(rows, images, items);
   } catch (e) {
     if (id === revision) $(".tools h2").textContent = e.message;
   }

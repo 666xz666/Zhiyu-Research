@@ -11,6 +11,7 @@
     href="./desktop.css"
   />
   <link rel="stylesheet" href="./assistant.css" />
+  <link rel="stylesheet" href="./catalog.css" />
   <header>
     <div class="wrap bar">
       <strong
@@ -127,8 +128,83 @@
       </div>
       <button id="reset">刷新资料库</button>
     </div>
+    <section id="browse" hidden>
+      <div class="browseBar">
+        <select id="searchMode" aria-label="检索方式">
+          <option value="hybrid">混合检索</option>
+          <option value="dense">语义检索</option>
+          <option value="bm25">关键词检索</option>
+          <option value="rerank">精排检索</option>
+        </select>
+        <input
+          type="search"
+          id="catalogFilter"
+          placeholder="筛选标题、作者、标签或文件夹"
+          aria-label="筛选资料"
+        />
+        <select id="readFilter" aria-label="阅读筛选">
+          <option value="">全部状态</option>
+          <option value="star">收藏</option>
+          <option>未读</option>
+          <option>阅读中</option>
+          <option>已读</option>
+        </select>
+        <select id="sortBy" aria-label="排序">
+          <option value="">默认排序</option>
+          <option value="title">标题</option>
+          <option value="year">年份降序</option>
+          <option value="name">文件名</option>
+        </select>
+        <select id="layout" aria-label="布局">
+          <option value="table">表格</option>
+          <option value="cards">卡片</option>
+        </select>
+      </div>
+      <div class="browseBar">
+        <label><input type="checkbox" id="choosePage" /> 本页</label>
+        <button id="clearSelection">清空选择</button
+        ><button id="exportList">导出清单</button>
+        <select id="pageSize" aria-label="分页大小">
+          <option value="10">10 条</option>
+          <option value="25" selected>25 条</option>
+          <option value="50">50 条</option>
+          <option value="100">100 条</option>
+        </select>
+        <button id="pageBack">上一页</button><small id="pageLabel"></small
+        ><button id="pageForward">下一页</button>
+      </div>
+    </section>
     <div id="results"></div>
   </main>
+  <dialog id="metadata" class="panel">
+    <div class="bar">
+      <h2>文献详情</h2>
+      <button data-dismiss>关闭 ×</button>
+    </div>
+    <form id="metadataForm">
+      <label>标题<input name="title" required maxlength="1000" /></label>
+      <label>作者<input name="authors" maxlength="3000" /></label>
+      <div class="browseBar">
+        <label>年份<input name="year" pattern="[12][0-9]{3}" /></label
+        ><label>会议或期刊<input name="venue" /></label>
+      </div>
+      <label>DOI<input name="doi" /></label>
+      <label>标签<input name="tags" placeholder="多个标签用逗号分隔" /></label>
+      <div class="browseBar">
+        <select name="reading" aria-label="阅读状态">
+          <option>未读</option>
+          <option>阅读中</option>
+          <option>已读</option></select
+        ><label><input name="favorite" type="checkbox" /> 收藏</label>
+      </div>
+      <p id="metaInfo"></p>
+      <label
+        >笔记<textarea name="notes" rows="4" maxlength="50000"></textarea>
+      </label>
+      <p id="metaError" role="alert"></p>
+      <button class="primary">保存到资料库</button>
+    </form>
+  </dialog>
   <dialog id="reader">
     <div class="bar">
       <b></b><button id="similar" disabled>以图搜图</button

@@ -635,3 +635,43 @@ def test_task_cancellation():
     finally:
         release.set()
         jobs.shutdown()
+
+
+def test_catalog_notes(tmp_path, run):
+    """跨重启与归档保留个人标注，切换检索模式不影响文件身份。"""
+    from fastapi.testclient import TestClient
+
+    from src.web.server import create_app
+
+    paper(tmp_path / "test.pdf", "We propose a vision algorithm.")
+    run("index_papers", tmp_path)
+
+    def client():
+        return TestClient(
+            create_app(cli.library, db=tmp_path / "notes"),
+            base_url="http://127.0.0.1",
+            headers={"X-Zhiyu": "workspace"},
+        )
+
+    with client() as c:
+        key = c.get("/api/library").json()[0]["id"]
+        assert c.post(
+            "/api/annotation/" + key,
+            json={"title": "标题", "favorite": True, "notes": "正文"},
+        ).is_success
+        assert (
+            c.post(
+                "/api/search", json={"text": "vision", "mode": "bm25", "limit": None}
+            ).json()[0]["id"]
+            == key
+        )
+        plan = c.post("/api/moves", json={"id": key, "folder": "CV"}).json()
+        assert c.post("/api/moves/" + plan["token"] + "?confirm=true").is_success
+    with client() as c:
+        row = c.get("/api/library").json()[0]
+        assert (row["id"], row["notes"], row["favorite"], row["folder"]) == (
+            key,
+            "正文",
+            True,
+            "CV",
+        )

@@ -93,7 +93,20 @@ def describe(path: Path) -> dict[str, str]:
     identifier = re.search(
         r"arxiv:\s*(\d{4}\.\d{4,5})", body, re.IGNORECASE
     ) or re.fullmatch(r"(\d{4}\.\d{4,5})(?:v\d+)?", path.stem)
+    # 仅使用明确标注的出版线索，不以文件修改日期充当出版年份。
+    doi = re.search(r"(?i)(?:doi:\s*|doi.org/)(10\.\d{4,9}/[^\s<>]+)", body[:2500])
+    year = re.search(
+        r"(?:©|Copyright|Published in)\s*(?:\(c\)\s*)?((?:19|20)\d{2})",
+        body[:2500],
+        re.I,
+    )
+    venue = re.search(
+        r"(?im)^(?:published in|venue|journal)\s*[:：]\s*([^\n]{2,140})", body[:2500]
+    )
     return {
+        "year": year[1] if year else "",
+        "doi": doi[1].rstrip(".,;") if doi else "",
+        "venue": venue[1].strip() if venue else "",
         "title": title.strip() or path.stem,
         "authors": authors.strip(),
         "abstract": abstract,

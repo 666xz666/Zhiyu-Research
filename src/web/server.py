@@ -6,7 +6,7 @@ from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 from threading import RLock
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid5
 
 import pymupdf
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -22,7 +22,9 @@ from src.parsers.visuals import visual
 from src.retrieval.search import Mode, Search
 from src.services.jobs import Jobs
 from src.services.library import Library
+from src.storage.workspace import Records
 from src.web.actions import actions
+from src.web.catalog import Annotation
 from src.web.tasks import tasks
 
 STATIC = Path(__file__).parent / "static"
@@ -33,6 +35,8 @@ class Query(BaseModel):
 
     text: str = Field(min_length=1, max_length=1000)
     images: bool = False
+    mode: Mode = Mode.HYBRID
+    limit: int | None = Field(default=20, ge=1)
 
 
 def create_app(
@@ -73,6 +77,7 @@ def create_app(
     app.state.store = store
     app.state.index_lock = lock
     files = {}
+    records = Records(db)
     tools = registry(store)
 
     app.include_router(tasks(store, files, lock, jobs))
@@ -136,26 +141,46 @@ def create_app(
         with lock:
             rows = []
             fresh = {}
-            old = {p: k for k, p in files.items()}
+            notes = records.read("annotations")
             for images in (False, True):
                 for path, meta in sorted(store(images).index.catalog().items()):
                     if not path.is_file() or path.resolve() != path:
                         continue
-                    key = old.get(path) or uuid4().hex
+                    # SHA-256 指纹随文件移动保持不变；无指纹的旧索引按路径回退。
+                    stamp = meta.get("stamp", "")
+                    identity = stamp if len(stamp) == 64 else str(path)
+                    key = uuid5(NAMESPACE_URL, f"{images}:{identity}").hex
                     fresh[key] = path
                     rows.append(
                         {
                             "id": key,
                             "images": images,
                             "name": path.name,
+                            "folder": path.parent.name,
+                            "arxiv": meta.get("arxiv", ""),
+                            "year": meta.get("year", ""),
+                            "doi": meta.get("doi", ""),
+                            "venue": meta.get("venue", ""),
                             "title": meta.get("title") or path.name,
                             "authors": meta.get("authors", ""),
                             "abstract": meta.get("abstract", ""),
+                            **notes.get(key, {}),
                         }
                     )
             files.clear()
             files.update(fresh)
             return rows
+
+    @app.post("/api/annotation/{key}")
+    def annotate(key: str, body: Annotation):
+        """仅允许标注当前资料库已登记的论文。"""
+        with lock:
+            if key not in files or files[key].suffix.lower() != ".pdf":
+                raise HTTPException(404, "论文已失效，请刷新")
+            if not body.title.strip():
+                raise ValueError("标题不可为空")
+            records.save("annotations", key, body.model_dump())
+            return body
 
     @app.post("/api/search")
     def search(query: Query):
@@ -163,10 +188,13 @@ def create_app(
         with lock:
             lib = store(query.images)
             keys = {v: k for k, v in files.items()}
+            limit = min(query.limit or len(files), len(files))
+            if not limit:
+                return []
             hits = (
-                lib.search(query.text, 20)
+                lib.search(query.text, limit)
                 if query.images
-                else Search(lib).search(query.text, 20, Mode.HYBRID)
+                else Search(lib).search(query.text, limit, query.mode)
             )
             return [
                 {

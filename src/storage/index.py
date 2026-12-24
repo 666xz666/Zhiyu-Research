@@ -133,7 +133,15 @@ class Index:
                 meta.update(
                     {
                         key: row.get(key, "")
-                        for key in ("title", "authors", "abstract", "arxiv")
+                        for key in (
+                            "title",
+                            "authors",
+                            "abstract",
+                            "arxiv",
+                            "year",
+                            "doi",
+                            "venue",
+                        )
                     }
                 )
         return docs

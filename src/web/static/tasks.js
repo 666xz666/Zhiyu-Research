@@ -2,7 +2,7 @@
 import { $, node } from "./ui.js";
 import { jobCenter } from "./jobs.js";
 
-export function workbench(items, current, preview) {
+export function workbench(items, selection, current, preview) {
   const submit = jobCenter(preview);
   const panel = $("#taskForm"),
     engine = $("#engine"),
@@ -66,6 +66,8 @@ export function workbench(items, current, preview) {
     kind = task;
     source = kind === "vision" ? current() : null;
     selected.clear();
+    if (task === "compare")
+      for (const id of selection().slice(0, 6)) selected.add(id);
     $("#submitTask").reset();
     $("#taskError").textContent = "";
     $("#papersPick").hidden = task !== "compare";

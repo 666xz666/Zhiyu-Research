@@ -1,0 +1,124 @@
+.browseBar,
+.libraryItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.browseBar {
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.browseBar :is(input:not([type="checkbox"]), select),
+#metadata :is(input:not([type="checkbox"]), textarea) {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+  padding: 9px;
+  min-width: 0;
+}
+#catalogFilter {
+  flex: 1 1 220px;
+}
+#pageSize,
+#metadata [data-dismiss] {
+  margin-left: auto;
+}
+#browse input[type="checkbox"],
+.libraryItem input[type="checkbox"],
+#metadata input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--brand);
+  flex: none;
+}
+.libraryItem {
+  background: var(--glaze);
+  padding: 9px;
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+}
+.libraryItem:has(:checked) {
+  border-color: var(--brand);
+  background: var(--wash);
+}
+.libraryItem .card {
+  flex: 1;
+}
+#results.paperTable {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.paperRow {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 2fr) 55px 75px;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  min-width: 0;
+}
+.paperRow span,
+.paperRow b,
+.paperRow small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.paperRow small,
+.paperRow span:not(:first-child),
+#metaInfo {
+  color: var(--muted);
+  font-size: 13px;
+}
+#metadata label {
+  display: block;
+  margin: 8px 0;
+  flex: 1;
+  min-width: 0;
+}
+#metadata :is(input:not([type="checkbox"]), textarea) {
+  display: block;
+  width: 100%;
+}
+#metaInfo {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  max-height: 20vh;
+  overflow: auto;
+}
+.images .libraryItem {
+  position: relative;
+  padding: 0;
+}
+.images .libraryItem input {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  z-index: 1;
+}
+@media (max-width: 760px) {
+  .paperRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+    padding: 4px;
+  }
+  .paperRow span:nth-child(n + 3) {
+    display: none;
+  }
+  .tools,
+  #paperActions {
+    flex-wrap: wrap;
+  }
+  .libraryItem .card img {
+    max-width: 55px;
+  }
+  .libraryItem .card {
+    padding: 6px;
+    gap: 5px;
+  }
+}
