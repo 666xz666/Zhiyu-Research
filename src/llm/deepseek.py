@@ -1,11 +1,12 @@
 """通过固定 HTTPS 地址调用 DeepSeek，禁止使用响应内容拼接路径。"""
 
+import base64
 import json
 
 import httpx
 
 from src.config.secrets import deepseek_key
-from src.llm.base import Completion, LLMError
+from src.llm.base import Completion, ImageInput, LLMError
 
 MODEL = "deepseek-flash"
 URL = "https://api.deepseek.com/chat/completions"
@@ -28,6 +29,41 @@ class DeepSeekClient:
             经过基础类型检查的对象，业务字段由上层验证。
         """
 
+        return self._request(system, json.dumps(data, ensure_ascii=False), max_tokens)
+
+    def generate_visual(
+        self, system: str, data: dict, images: tuple[ImageInput, ...], max_tokens: int
+    ) -> Completion:
+        """把通用图片转换为供应商的内联图片格式。
+
+        Args:
+            system: 系统指令。
+            data: 任务输入。
+            images: 本地处理后的图像。
+            max_tokens: 输出预算。
+        Returns:
+            结构化生成结果。
+        """
+        if not images or any(
+            i.mime_type not in {"image/jpeg", "image/png"} for i in images
+        ):
+            raise LLMError("需要 JPEG 或 PNG 图像")
+        parts = []
+        for image in images:
+            encoded = base64.b64encode(image.content).decode("ascii")
+            parts.append(
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:{image.mime_type};base64,{encoded}"},
+                }
+            )
+        parts.append({"type": "text", "text": json.dumps(data, ensure_ascii=False)})
+        return self._request(system, parts, max_tokens)
+
+    def _request(
+        self, system: str, content: str | list[dict], max_tokens: int
+    ) -> Completion:
+        """统一处理两类请求的鉴权、错误脱敏和 JSON 解码。"""
         payload = {
             "model": MODEL,
             "thinking": {"type": "disabled"},
@@ -38,7 +74,7 @@ class DeepSeekClient:
                     "role": "system",
                     "content": system,
                 },
-                {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
+                {"role": "user", "content": content},
             ],
         }
         try:

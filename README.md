@@ -1,6 +1,6 @@
 # 本地多模态文献与图像助手
 
-命令行工具支持 PDF 语义检索、按主题归档和自然语言搜图。模型和索引保存在本机。默认在本地推理，单篇和批量归档、论文问答与摘要可显式启用 DeepSeek。
+命令行工具支持 PDF 语义检索、按主题归档和自然语言搜图。模型和索引保存在本机。默认在本地推理，归档、文献分析、图片描述与问答可显式启用 DeepSeek。
 
 ## 环境准备
 
@@ -88,6 +88,28 @@ python main.py review "视觉注意力" --mode hybrid --output review.md
 
 对比接受 2 至 6 篇不同论文。综述按主题检索最多 6 篇。离线报告按关键词归类原句，指定 `--llm deepseek` 后模型根据主题或对比维度生成分栏论点。报告可指定 `--output` 写入新的 Markdown 文件，摘要指定输出时自动使用结构化模式。
 
+### 视觉检索与问答
+
+```bash
+img=data/coco128/images/train2017/000000000072.jpg
+python main.py similar_image "$img" -k 5
+python main.py describe_image "$img" --labels "cat,giraffe,dog"
+python main.py ask_image "$img" "What animal is pictured?" --choices "cat,giraffe,dog"
+python main.py list_figures data/papers/1706.03762.pdf --page 3 --output-dir tmp/figures
+python main.py similar_image data/papers/1706.03762.pdf --page 3 --figure 1
+```
+
+以图搜图复用 `index_images` 的索引，默认排除同一路径，可用 `--include-self` 包含原图。标签和候选答案按 SigLIP 2 余弦相似度排序，分值不代表概率。未提供标签时使用内置的常见类别。位图可导出至新目录，再通过 `index_images` 导入。
+
+以下命令会上传图像并可能计费。
+
+```bash
+python main.py describe_image "$img" --llm deepseek
+python main.py ask_image data/papers/1706.03762.pdf "图中包含哪些模块？" --page 3 --figure 1 --llm deepseek
+```
+
+视觉命令指定 `--llm` 时上传重新编码的 JPEG（长边最多 1600 像素）和任务或问题，不附带路径、EXIF 或 PDF 原件。PDF 只指定 `--page` 时渲染整页，包含正文和矢量图。加上 `--figure` 时读取完整嵌入位图，可能包含页面裁剪或遮挡的部分。序号按页内位图出现顺序从 1 开始，与论文图号可能不同。矢量图需使用整页模式。视觉模型可能误读细节和数字。
+
 ### 单篇与批量归档
 
 归档会移动文件。以下示例先创建独立测试目录，在副本上操作。
@@ -121,6 +143,8 @@ python main.py organize_papers tmp/inbox --topics "CV,NLP,RL" --deepseek --dry-r
 
 [LanguageModel](src/llm/base.py) 定义 `generate(system, data, max_tokens) -> Completion`。业务层负责筛选输入与验证结果，适配器负责独立鉴权、固定端点、超时、结构化输出解析和脱敏错误。返回值包含 `data` 和可选的 `usage`，失败时抛出 `LLMError`。每个请求独立返回用量。
 
+视觉协议 `VisionModel.generate_visual(system, data, images, max_tokens)` 接收按顺序排列的 `ImageInput` 元组，每项包含图片字节和 MIME 类型，返回相同的 `Completion`。提供方可实现任一协议或同时实现两者。`create_provider` 和 `create_vision_provider` 分别检查能力，缺少能力时直接报错。命令行每次选择一个视觉对象。
+
 实现新供应商时，在 `src/llm/` 下实现协议并在 [PROVIDERS](src/llm/__init__.py) 注册无参工厂。注册时不读凭据，只有选择该提供方时才创建实例。未知名称与冲突选项直接报错。分类器通过构造参数接收模型，无需继承具体客户端。评测中的 DeepSeek 费用口径仅适用于对应模型。
 
 ## 技术结构
@@ -129,13 +153,13 @@ python main.py organize_papers tmp/inbox --topics "CV,NLP,RL" --deepseek --dry-r
 | --- | --- |
 | main.py、src/cli | Typer 命令入口、参数校验、Rich 错误提示 |
 | src/config | 默认路径、索引集合名 |
-| src/parsers | PyMuPDF 解析、页内重叠分块和文件扫描 |
+| src/parsers | PyMuPDF 解析、页内重叠分块、位图提取、页面渲染和文件扫描 |
 | src/embeddings | ONNX Runtime CPU 推理、BGE-M3 文本编码和 SigLIP 2 Base 图文编码 |
-| src/storage | Chroma 持久化向量索引及内置 SQLite 元数据 |
+| src/storage | Chroma 持久化向量索引及独立的 SQLite 对话存储 |
 | src/retrieval | BM25、RRF、多语言交叉编码器和图片提示模板 |
 | src/evaluation | 语料校验、分类和检索评测、离线复算 |
 | src/llm | 结构化生成接口、提供方工厂与 DeepSeek 适配器 |
-| src/services | 增量导入、文件级去重、主题分类与移动 |
+| src/services | 增量导入、文件级去重、主题分类与移动、文献报告、引用核验与视觉问答 |
 
 分类采用论文开头最多三个文本块与候选主题的向量相似度，默认单标签。交叉领域论文和主题不匹配的论文仍会选择最接近的候选项，适合先预览。扫描件需先做 OCR。切换模型或分块策略时应更换集合名并重新导入，以免混用不同向量空间。
 

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from onnxruntime import InferenceSession
+    from PIL.Image import Image as Pixels
     from tokenizers import Tokenizer
 
 import numpy as np
@@ -91,12 +92,23 @@ class OnnxEncoder:
 
     def image(self, path: Path) -> np.ndarray:
         """按 SigLIP 2 预处理参数转换方向、颜色、尺寸及通道顺序。"""
-        from PIL import Image, ImageOps
+        from src.parsers.visuals import visual
 
-        with Image.open(path) as im:
-            rgb = ImageOps.exif_transpose(im).convert("RGB")
-            pixels = np.asarray(
-                rgb.resize((224, 224), Image.Resampling.BILINEAR), dtype=np.float32
-            )
+        return self.pixels(visual(path))
+
+    def pixels(self, rgb: "Pixels") -> np.ndarray:
+        """将内存中的 RGB 图像编码为归一化向量。
+
+        Args:
+            rgb: 已校正方向的图像。
+        Returns:
+            形状为 (1, D) 的特征矩阵。
+        """
+        from PIL import Image
+
+        pixels = np.asarray(
+            rgb.resize((224, 224), Image.Resampling.BILINEAR), dtype=np.float32
+        )
+        # (H,W,C) 转为模型输入 (1,C,H,W)。
         batch = (pixels / 127.5 - 1).transpose(2, 0, 1)[None]
         return normalize(self.vision.run(["pooler_output"], {"pixel_values": batch})[0])

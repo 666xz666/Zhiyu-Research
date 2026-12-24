@@ -11,6 +11,7 @@ from rich.console import Console
 from rich.progress import track
 
 from src.cli.reports import report
+from src.cli.vision import register
 from src.config import IMAGES, INDEX, PAPERS
 from src.embeddings.onnx import OnnxEncoder
 from src.llm import create_provider
@@ -355,3 +356,6 @@ def review(
         raise typer.BadParameter("主题长度须为 1 至 1000 个字符")
     sources = retrieve(Search(library(False)), topic, top_k, mode)
     report("review", topic, sources, provider_name(llm, deepseek), output)
+
+
+register(app, lambda: OnnxEncoder(True), lambda: Index(INDEX, IMAGES))

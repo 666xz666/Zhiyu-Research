@@ -32,7 +32,10 @@ class FixtureEncoder:
 
     def image(self, path: Path) -> np.ndarray:
         with Image.open(path) as im:
-            red = im.getpixel((0, 0))[0] > 128
+            return self.pixels(im)
+
+    def pixels(self, im):
+        red = im.getpixel((0, 0))[0] > 128
         return np.array([[1.0, 0.0] if red else [0.0, 1.0]], dtype=np.float32)
 
 
@@ -306,3 +309,66 @@ def test_report_validation(tmp_path):
     )
     with pytest.raises(LLMError, match="原文核验"):
         analyze("compare", "方法", sources, Stub())
+
+
+def test_local_visual_commands(tmp_path, run):
+    """本地候选排序和相似检索共享图像编码。"""
+    red = tmp_path / "red.png"
+    blue = tmp_path / "blue.png"
+    Image.new("RGB", (20, 20), "red").save(red)
+    Image.new("RGB", (20, 20), "blue").save(blue)
+    run("index_images", tmp_path)
+    assert run("similar_image", red, "--files-only").strip() == str(blue)
+    assert run(
+        "similar_image", red, "--include-self", "--files-only", "-k", 1
+    ).strip() == str(red)
+    assert "red  1.0000" in run("describe_image", red, "--labels", "blue,red")
+    assert "候选答案 red" in run("ask_image", red, "color", "--choices", "blue,red")
+    run("ask_image", red, "color", code=2)
+    run("describe_image", red, "--page", 1, code=2)
+
+
+def test_pdf_visual_provider(tmp_path, run, monkeypatch):
+    """验证独立视觉提供方、图片隔离和越界检查。"""
+    from io import BytesIO
+
+    from src.llm import PROVIDERS, create_provider, create_vision_provider
+    from src.llm.base import Completion
+
+    path = tmp_path / "private.pdf"
+    png = BytesIO()
+    Image.new("RGB", (50, 40), "red").save(png, format="PNG")
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((20, 20), "private caption")
+        page.insert_image((50, 50, 100, 90), stream=png.getvalue())
+        doc.save(path)
+    sizes = []
+
+    class VisionOnly:
+        def generate_visual(self, system, data, images, max_tokens):
+            assert "private" not in str(data)
+            assert len(images) == 1 and images[0].mime_type == "image/jpeg"
+            with Image.open(BytesIO(images[0].content)) as img:
+                assert not img.getexif()
+                sizes.append(img.size)
+            return Completion({"answer": "红色"})
+
+    monkeypatch.setitem(PROVIDERS, "visual", VisionOnly)
+    monkeypatch.setitem(PROVIDERS, "unsupported", object)
+    with pytest.raises(ValueError):
+        create_provider("visual")
+    with pytest.raises(ValueError):
+        create_vision_provider("unsupported")
+    out = tmp_path / "figures"
+    assert "50×40" in run("list_figures", path, "--output-dir", out)
+    assert (out / "page-1-figure-1.png").exists()
+    run("list_figures", path, "--output-dir", out, code=2)
+    run("describe_image", path, "--llm", "visual", code=2)
+    run("describe_image", path, "--page", 0, "--llm", "visual", code=2)
+    run("describe_image", path, "--page", 1, "--figure", 2, "--llm", "visual", code=2)
+    assert "红色" in run(
+        "ask_image", path, "颜色", "--page", 1, "--figure", 1, "--llm", "visual"
+    )
+    run("describe_image", path, "--page", 1, "--llm", "visual")
+    assert sizes[0] == (50, 40) and len(sizes) == 2 and max(sizes[1]) == 1600
