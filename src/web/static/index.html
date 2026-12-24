@@ -163,6 +163,8 @@
       <div class="browseBar">
         <label><input type="checkbox" id="choosePage" /> 本页</label>
         <button id="clearSelection">清空选择</button
+        ><button id="batchOpen">批量整理</button
+        ><button id="moveHistory">整理记录</button
         ><button id="exportList">导出清单</button>
         <select id="pageSize" aria-label="分页大小">
           <option value="10">10 条</option>
@@ -176,6 +178,27 @@
     </section>
     <div id="results"></div>
   </main>
+  <dialog id="batch" class="panel">
+    <div class="bar">
+      <h2>整理资料</h2>
+      <button data-dismiss>关闭 ×</button>
+    </div>
+    <div id="batchInput">
+      <p>
+        填写一个子目录直接移动，或输入多个逗号分隔的主题，对论文进行本地分类。
+      </p>
+      <div class="browseBar">
+        <input id="batchTopics" placeholder="例如 CV, NLP, 多模态" /><button
+          id="batchPreview"
+        >
+          预览路径
+        </button>
+      </div>
+    </div>
+    <div id="batchRows"></div>
+    <p id="batchStatus" role="status"></p>
+    <button class="primary" id="batchApply" hidden>确认移动</button>
+  </dialog>
   <dialog id="metadata" class="panel">
     <div class="bar">
       <h2>文献详情</h2>
@@ -211,9 +234,32 @@
       ><button id="vision" disabled>图像问答</button
       ><button id="move">移动文件</button><button id="close">关闭 ×</button>
     </div>
-    <img id="full" alt="文件预览" />
+    <div class="browseBar" id="readerBar">
+      <button id="zoomOut" aria-label="缩小">−</button
+      ><button id="fit">100%</button
+      ><button id="zoomIn" aria-label="放大">＋</button>
+      <label
+        >相似图片数量
+        <input id="matchCount" type="number" min="1" max="500" value="12"
+      /></label>
+      <input type="search" id="pdfFind" placeholder="查找文内文字" /><button
+        id="findNext"
+      >
+        下一个</button
+      ><small id="findStatus"></small>
+      <button id="annotate">摘录到笔记</button>
+    </div>
+    <div id="pdfView" hidden>
+      <div id="pdfSide">
+        <select id="outline" aria-label="文档目录"></select>
+        <div id="thumbs"></div>
+      </div>
+      <div id="pages"></div>
+    </div>
+    <div id="raster"><img id="full" alt="文件预览" /></div>
     <footer>
-      <button id="prev">上一页</button><span></span
+      <button id="prev">上一页</button
+      ><input type="number" id="jump" min="1" aria-label="跳页" /><span></span
       ><button id="next">下一页</button>
     </footer>
   </dialog>

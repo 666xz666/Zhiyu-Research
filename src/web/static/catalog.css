@@ -122,3 +122,117 @@
     gap: 5px;
   }
 }
+#reader {
+  width: min(1200px, 96%);
+}
+#readerBar {
+  font-size: 13px;
+}
+#readerBar input[type="number"],
+#jump {
+  width: 72px;
+  flex: none;
+  color: inherit;
+  background: var(--canvas);
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  padding: 6px;
+}
+#pdfFind {
+  max-width: 180px;
+}
+#pdfView {
+  display: flex;
+  gap: 12px;
+  height: 64vh;
+}
+#pdfSide {
+  width: 120px;
+  overflow: auto;
+}
+#outline,
+#thumbs img,
+#thumbs button {
+  width: 100%;
+}
+#thumbs button {
+  display: block;
+}
+#pages,
+#raster {
+  overflow: auto;
+  position: relative;
+  background: var(--canvas);
+  flex: 1;
+  min-width: 0;
+}
+#raster {
+  max-height: 65vh;
+}
+.sheet {
+  width: 100%;
+  background: white;
+  position: relative;
+  margin: 0 auto 10px;
+}
+.sheet canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  transform-origin: 0 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height, 0px));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1))
+    scale(var(--min-font-size-inv));
+}
+.textLayer .found {
+  background: #ffc40065;
+}
+@media (max-width: 660px) {
+  #pdfSide {
+    display: none;
+  }
+  #pdfView {
+    height: 48vh;
+  }
+  #readerBar {
+    gap: 4px;
+  }
+}
+#batchRows {
+  max-height: 45vh;
+  overflow: auto;
+}
+#batchRows label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--edge);
+  padding: 9px 0;
+  font-size: 13px;
+}
+#batchRows span {
+  flex: 1;
+  min-width: 0;
+}
+#batchRows input {
+  width: 16px;
+  flex: none;
+}

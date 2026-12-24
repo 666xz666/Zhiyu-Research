@@ -25,6 +25,7 @@ from src.services.library import Library
 from src.storage.workspace import Records
 from src.web.actions import actions
 from src.web.catalog import Annotation
+from src.web.organize import organize
 from src.web.tasks import tasks
 
 STATIC = Path(__file__).parent / "static"
@@ -80,6 +81,7 @@ def create_app(
     records = Records(db)
     tools = registry(store)
 
+    app.include_router(organize(store, files, lock, records))
     app.include_router(tasks(store, files, lock, jobs, records))
     app.include_router(actions(store, files, lock, root, db))
 
@@ -218,6 +220,32 @@ def create_app(
                 ]
             except (ValueError, RuntimeError, OSError) as exc:
                 raise HTTPException(400, str(exc)) from None
+
+    pdf_assets = (
+        assets / "pdfjs"
+        if assets != STATIC
+        else STATIC.parent / "node_modules/pdfjs-dist"
+    )
+    if pdf_assets.is_dir():
+        app.mount("/api/pdfjs", StaticFiles(directory=pdf_assets))
+
+    @app.post("/api/pdf/{key}")
+    def document(key: str):
+        """只向同源阅读器提供已登记的本地 PDF，不接受任意文件路径。"""
+        with lock:
+            path = files.get(key)
+            if (
+                not path
+                or path.suffix.lower() != ".pdf"
+                or path.resolve() != path
+                or not path.is_file()
+            ):
+                raise HTTPException(404, "原文已不可用")
+            return Response(
+                path.read_bytes(),
+                media_type="application/pdf",
+                headers={"Content-Disposition": "attachment"},
+            )
 
     @app.get("/api/preview/{key}")
     def preview(key: str, page: int = 1, small: bool = False):

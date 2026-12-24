@@ -675,3 +675,42 @@ def test_catalog_notes(tmp_path, run):
             True,
             "CV",
         )
+
+
+def test_batch_undo(tmp_path, run):
+    """批量分类先预览，内容变化时拒绝移动，撤销不覆盖已存在文件。"""
+    from fastapi.testclient import TestClient
+
+    from src.web.server import create_app
+
+    a = paper(tmp_path / "a.pdf", "We propose a vision algorithm.")
+    b = paper(tmp_path / "b.pdf", "We propose a text model.")
+    run("index_papers", tmp_path)
+    with TestClient(
+        create_app(cli.library, db=tmp_path / "db"),
+        base_url="http://127.0.0.1",
+        headers={"X-Zhiyu": "workspace"},
+    ) as c:
+        ids = [item["id"] for item in c.get("/api/library").json()]
+        assert (
+            c.post(
+                "/api/organize/preview", json={"ids": ids, "topics": "../bad"}
+            ).status_code
+            == 400
+        )
+        plan = c.post(
+            "/api/organize/preview", json={"ids": ids, "topics": "CV,NLP"}
+        ).json()
+        assert a.exists() and b.exists() and len(plan["rows"]) == 2
+        b.write_bytes(b"changed")
+        url = "/api/organize/apply/" + plan["token"]
+        result = c.post(url, json={"ids": ids}).json()
+        assert result["failed"] == ["b.pdf"] and not a.exists()
+        assert c.post(url, json={"ids": ids}).status_code == 409
+        undo = "/api/organize/undo/" + result["done"][0]
+        a.write_bytes(b"occupied")
+        assert c.post(undo).status_code == 400
+        assert a.read_bytes() == b"occupied"
+        a.unlink()
+        assert c.post(undo).is_success and a.exists()
+        assert c.post(undo).status_code == 409

@@ -1,3 +1,5 @@
+import { organize } from "./organize.js";
+import { reader } from "./reader.js";
 import { catalog } from "./catalog.js";
 import { desktop } from "./desktop.js";
 import { apiRoot, $, node, api, appearance } from "./ui.js";
@@ -20,10 +22,14 @@ let items = [],
 function preview(item) {
   current = item;
   modal.showModal();
-  showPage(item.page || 1);
+  page = item.page || 1;
+  openReader(item, page, showPage);
 }
 const showChat = conversation(preview, refresh);
 const browser = catalog(card, preview, () => render(input.value.trim()));
+const openReader = reader(browser, preview, (n) => {
+  page = n;
+});
 workbench(
   () => items,
   browser.selection,
@@ -34,6 +40,7 @@ async function refresh() {
   input.value = "";
   await render("", true);
 }
+organize(browser.selection, refresh);
 imports(refresh);
 desktop(refresh);
 moves(() => current, refresh);
@@ -83,8 +90,7 @@ async function showPage(n) {
     $("#reader footer span").textContent = "预览失败，请刷新资料库";
   }
 }
-$("#prev").onclick = () => showPage(page - 1);
-$("#next").onclick = () => showPage(page + 1);
+
 $("#close").onclick = () => modal.close();
 
 // 版本号仅用于丢弃切换视图前尚未完成的旧请求。

@@ -180,6 +180,15 @@ export function catalog(card, preview, search) {
     paint();
   };
   return {
+    navigation: () => filtered,
+    note(item, page, text) {
+      const row = original.get(item.id);
+      if (!row) return;
+      edit(row);
+      const field = $("#metadataForm").elements.notes;
+      field.value += (field.value ? "\n" : "") + "第 " + page + " 页 · " + text;
+      field.focus();
+    },
     selection: () => [...selected],
     show(data, isImages, items) {
       if (images !== isImages) {

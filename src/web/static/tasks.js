@@ -65,10 +65,16 @@ export function workbench(items, selection, current, preview) {
   for (const key of ["compare", "review", "vision"])
     $("#" + key).onclick = () => begin(key);
   $("#similar").onclick = async () => {
+    if (!$("#matchCount").reportValidity()) return;
     const file = current();
     $("#similar").disabled = true;
     try {
-      await submit({ kind: "similar", ids: [file.id], page: file.page });
+      await submit({
+        kind: "similar",
+        ids: [file.id],
+        page: file.page,
+        match_limit: Number($("#matchCount").value),
+      });
     } catch (e) {
       $("#reader footer span").textContent = e.message;
     } finally {
