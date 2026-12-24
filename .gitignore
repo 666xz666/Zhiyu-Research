@@ -1,0 +1,36 @@
+# Local datasets, model weights and persistent indexes
+/data/
+/models/
+/chroma/
+/indexes/
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Local configuration and temporary files
+.env
+.env.*
+!.env.example
+.cache/
+/tmp/
+/temp/
+/logs/
+*.log
+*.tmp
+*.part
+*.swp
+.DS_Store
+.idea/
+.vscode/

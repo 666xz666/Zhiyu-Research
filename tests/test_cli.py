@@ -1,0 +1,129 @@
+"""离线集成测试使用确定性向量，实际运行 PDF 解析和 Chroma 持久化。"""
+
+from pathlib import Path
+
+import numpy as np
+import pymupdf
+import pytest
+from PIL import Image
+from typer.testing import CliRunner
+
+from src.cli import app as cli
+from src.services.organizer import destination, parse_topics
+from src.storage.index import Index
+
+
+class FixtureEncoder:
+    """用两个正交方向隔离测试数据，避免测试依赖网络和模型冷启动。"""
+
+    def __init__(self, images: bool = False) -> None:
+        self.images = images
+
+    def texts(self, texts: list[str]) -> np.ndarray:
+        return np.array(
+            [
+                [1.0, 0.0]
+                if "vision" in t.lower() or "red" in t.lower()
+                else [0.0, 1.0]
+                for t in texts
+            ],
+            dtype=np.float32,
+        )
+
+    def image(self, path: Path) -> np.ndarray:
+        with Image.open(path) as im:
+            red = im.getpixel((0, 0))[0] > 128
+        return np.array([[1.0, 0.0] if red else [0.0, 1.0]], dtype=np.float32)
+
+
+@pytest.fixture
+def run(tmp_path, monkeypatch):
+    """每个测试使用单独的持久化目录。"""
+    monkeypatch.setattr(cli, "INDEX", tmp_path / "db")
+    monkeypatch.setattr(cli, "OnnxEncoder", FixtureEncoder)
+    runner = CliRunner()
+
+    def invoke(*args, code=0):
+        result = runner.invoke(cli.app, [str(arg) for arg in args])
+        assert result.exit_code == code, (result.output, result.exception)
+        return result.stdout
+
+    return invoke
+
+
+def paper(path: Path, *pages: str) -> Path:
+    """生成可搜索的多页测试 PDF。"""
+    with pymupdf.open() as doc:
+        for text in pages:
+            doc.new_page().insert_text((72, 72), text)
+        doc.save(path)
+    return path
+
+
+def test_paper_lifecycle(tmp_path, run):
+    root = tmp_path / "papers"
+    root.mkdir()
+    cv = paper(root / "a.PDF", "computer vision", "vision again")
+    nlp = paper(root / "b.pdf", "language models")
+    run("index_papers", root)
+    assert run("index_papers", root).count("未变化") == 2
+    paths = run("search_paper", "vision", "--files-only").splitlines()
+    assert paths == [str(cv), str(nlp)]
+    assert "第 1 页" in run("search_paper", "language", "-k", 1)
+    run("add_paper", cv, "--topics", "CV,NLP", "--dry-run")
+    assert cv.exists() and not (root / "CV").exists()
+    run("add_paper", cv, "--topics", "CV,NLP")
+    run("organize_papers", root, "--topics", "CV，NLP")
+    assert (root / "NLP" / nlp.name).is_file()
+    assert run("search_paper", "vision", "-k", 1, "--files-only").strip() == str(
+        root / "CV" / cv.name
+    )
+    assert run("index_papers", root).count("未变化") == 2
+
+
+def test_images(tmp_path, run):
+    for color in ("red", "blue"):
+        Image.new("RGB", (8, 8), color).save(tmp_path / f"{color}.png")
+    run("index_images", tmp_path)
+    assert run("search_image", "red", "-k", 1, "--files-only").strip() == str(
+        tmp_path / "red.png"
+    )
+    assert not run("search_paper", "red", "--files-only")
+
+
+def test_failed_file_and_collision(tmp_path, run):
+    root = tmp_path / "papers"
+    root.mkdir()
+    (root / "bad.pdf").write_bytes(b"bad")
+    source = paper(root / "a.pdf", "vision")
+    run("index_papers", root, code=1)
+    assert str(source) in run("search_paper", "vision")
+    (root / "CV").mkdir()
+    existing = root / "CV" / source.name
+    existing.write_bytes(b"keep")
+    run("add_paper", source, "--topics", "CV,NLP")
+    assert existing.read_bytes() == b"keep"
+    assert (root / "CV" / "a (1).pdf").exists()
+
+
+def test_move_rollback(tmp_path, run, monkeypatch):
+    source = paper(tmp_path / "a.pdf", "vision")
+
+    def fail(*args):
+        raise OSError("模拟更新失败")
+
+    monkeypatch.setattr(Index, "relocate", fail)
+    run("add_paper", source, "--topics", "CV,NLP", code=1)
+    assert source.is_file() and not (tmp_path / "CV" / source.name).exists()
+
+
+@pytest.mark.parametrize("value", ["", "CV,", "..", "../bad", "a/b", "a\\b"])
+def test_invalid_topics(value):
+    with pytest.raises(ValueError):
+        parse_topics(value)
+
+
+def test_symlink(tmp_path):
+    (tmp_path / "CV").symlink_to(tmp_path.parent, target_is_directory=True)
+    with pytest.raises(ValueError):
+        destination(tmp_path / "a.pdf", tmp_path, "CV")
