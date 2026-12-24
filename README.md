@@ -16,7 +16,7 @@ python main.py --help
 
 Windows PowerShell 中使用 `.venv\Scripts\Activate.ps1` 激活环境。未激活时可使用 `uv run python main.py --help`。
 
-首次使用相应功能时按需下载模型。优先访问 ModelScope，失败后使用 Hugging Face 的固定提交。两处来源均校验 SHA-256。五个模型文件共约 1 GB。设置 `HF_HUB_OFFLINE=1` 后只使用本地文件。环境变量 `MULTIMODAL_MODELS` 和 `MULTIMODAL_INDEX` 可分别覆盖默认的 `models/` 和 `indexes/` 目录。
+首次使用相应功能时按需下载模型。优先访问 ModelScope，失败后使用 Hugging Face 的固定提交。两处来源均校验 SHA-256。基础模型约 1 GB，首次使用精排时下载约 136 MB 的多语言交叉编码器和分词器。设置 `HF_HUB_OFFLINE=1` 后只使用本地文件。环境变量 `MULTIMODAL_MODELS` 和 `MULTIMODAL_INDEX` 可分别覆盖默认的 `models/` 和 `indexes/` 目录。
 
 ## 使用方法
 
@@ -29,10 +29,36 @@ python main.py index_papers data/papers
 python main.py index_images data/coco128/images/train2017
 python main.py search_paper "Transformer 的注意力机制如何工作？" --top-k 3
 python main.py search_paper "残差网络" --files-only
+python main.py search_paper "Q-Former 如何连接冻结的编码器？" --mode hybrid
+python main.py search_paper "用自然语言监督学习图像特征" --mode rerank
 python main.py search_image "街道上的公交车" -k 5
+python main.py search_image "长颈鹿" --photo
 ```
 
-导入会递归扫描，重复运行依据文件大小和修改时间跳过未变化文件。论文按页切分，同一文件只返回一个最相关片段。图片支持 JPG、PNG、WebP、BMP 和 TIFF。检索得分为余弦相似度，分值越高表示匹配程度越高。两个搜索命令均支持 `--files-only`，每行输出一个绝对路径。
+导入会递归扫描，按 SHA-256 跳过未变化文件和字节相同的副本。相同内容保留一个可访问路径，原文件移除后再次导入可接管副本路径。论文按页切分，同一文件只返回一个最相关片段。图片支持 JPG、PNG、WebP、BMP 和 TIFF。各模式独立打分，同一查询和模式中分数越高表示排名越靠前。不同模式的分数不可直接比较。两个搜索命令均支持 `--files-only`，每行输出一个绝对路径。
+
+| 论文检索模式 | 排序依据 | 适合的查询 |
+| --- | --- | --- |
+| `dense`（默认） | BGE-M3 余弦相似度 | 自然语言和跨语言检索 |
+| `bm25` | SQLite FTS5，标题权重 2，正文权重 1 | 术语、缩写和专名 |
+| `hybrid` | 语义与词法各取至少 10 篇，按文件做 RRF，常数 60 | 同时含语义描述与关键词 |
+| `rerank` | 对融合候选的标题和代表片段使用多语言 mMARCO MiniLM 联合打分 | 可接受更高延迟的查询 |
+
+词法索引由 Chroma 中的正文按需载入内存，需要 SQLite 启用 FTS5。一个 `Search` 实例复用一次只读快照，写入后应重新创建。单次 CLI 启动包含加载模型和构建快照的耗时。图片检索使用 SigLIP 2，`--photo` 适用于单个类别名称，完整描述可直接输入。
+
+### 索引维护
+
+```bash
+python main.py index_status --details
+python main.py index_status --images
+python main.py remove_index tmp/inbox/example.pdf
+python main.py index_papers tmp/inbox --rebuild
+python main.py index_images data/coco128/images/train2017 --rebuild
+```
+
+`index_status` 显示文件数、分块数和失效路径数。论文详情包含从 PDF 元数据及前两页提取的标题、作者、摘要和 arXiv 编号。版式推断可能混入机构、截断作者或摘要，缺失字段允许为空。首次导入旧索引时依据文件大小和修改时间复用原向量并补齐元数据。
+
+`remove_index` 按路径移除记录，图片需附加 `--images`，源文件保持不变。`--rebuild` 强制重新编码指定目录中的有效文件，整批成功后清理该目录下已不存在的路径。目录外的索引保持不变。批量命令在交互终端显示文件进度，结束时报告耗时和失败数。
 
 ### 单篇与批量归档
 
@@ -72,6 +98,7 @@ python main.py organize_papers tmp/inbox --topics "CV,NLP,RL" --deepseek --dry-r
 | src/parsers | PyMuPDF 解析、页内重叠分块和文件扫描 |
 | src/embeddings | ONNX Runtime CPU 推理、BGE-M3 文本编码和 SigLIP 2 Base 图文编码 |
 | src/storage | Chroma 持久化向量索引及内置 SQLite 元数据 |
+| src/retrieval | BM25、RRF、多语言交叉编码器和图片提示模板 |
 | src/services | 增量导入、文件级去重、主题分类与移动 |
 
 分类采用论文开头最多三个文本块与候选主题的向量相似度，默认单标签。交叉领域论文和主题不匹配的论文仍会选择最接近的候选项，适合先预览。扫描件需先做 OCR。切换模型或分块策略时应更换集合名并重新导入，以免混用不同向量空间。

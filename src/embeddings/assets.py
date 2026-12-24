@@ -9,6 +9,10 @@ from tempfile import NamedTemporaryFile
 from src.config import MODELS
 
 REPOS = {
+    "ranker": (
+        "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+        "1427fd652930e4ba29e8149678df786c240d8825",
+    ),
     "bge": ("Xenova/bge-m3", "4de13258303883538bd53b696b452bf8099f0858"),
     "siglip": (
         "onnx-community/siglip2-base-patch16-224-ONNX",
@@ -18,6 +22,14 @@ REPOS = {
 
 # 对应固定提交的 LFS SHA-256，防止镜像更新导致索引与查询使用不同权重。
 DIGESTS = {
+    (
+        "ranker",
+        "model_qint8_arm64.onnx",
+    ): "1825907d6c1a9001ff78124780bbde20a614a8c3df3b63409cf3c72c6fe5c8b4",
+    (
+        "ranker",
+        "tokenizer.json",
+    ): "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626",
     (
         "bge",
         "model_quantized.onnx",

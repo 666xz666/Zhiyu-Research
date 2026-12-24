@@ -43,3 +43,12 @@ def test_image_output(tmp_path):
 def test_invalid_vectors(value):
     with pytest.raises(ValueError):
         normalize(np.array([[value]]))
+
+
+def test_photo_prompt():
+    """确认图片提示模板不会混用中英文句式。"""
+    from src.retrieval.images import photo_prompt
+
+    assert photo_prompt(" 长颈鹿 ") == "一张长颈鹿的照片"
+    assert photo_prompt("elephant") == "a photo of an elephant"
+    assert photo_prompt("train") == "a photo of a train"

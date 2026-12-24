@@ -147,3 +147,61 @@ def test_cloud_failure_preserves_file(tmp_path, run, monkeypatch):
     )
     assert result.exit_code == 1 and source.exists()
     assert "401" in result.output and "sk-placeholder" not in result.output
+
+
+def test_index_controls(tmp_path, run):
+    """检查重复内容、元数据查询、失效路径及幂等重建。"""
+    root = tmp_path / "library"
+    root.mkdir()
+    original = paper(root / "1810.04805.pdf", "BERT vision")
+    copy = root / "copy.pdf"
+    copy.write_bytes(original.read_bytes())
+    assert "重复" in run("index_papers", root)
+    assert "文件 1，分块 1" in run("index_status")
+    assert '"arxiv": "1810.04805"' in run("index_status", "--details")
+    run("index_papers", root, "--rebuild")
+    assert "文件 1，分块 1" in run("index_status")
+    assert "移除 1" in run("remove_index", original)
+    assert original.is_file()
+    run("index_papers", root)
+    original.unlink()
+    assert "失效路径 1" in run("index_status")
+    run("index_papers", root)
+    assert str(copy) in run("search_paper", "vision", "--files-only")
+
+
+def test_lexical_modes(tmp_path, run):
+    """检验关键词召回、混合排序和被替换内容的删除。"""
+    path = paper(tmp_path / "a.pdf", "rareword vision", "rareword vision")
+    paper(tmp_path / "b.pdf", "translation")
+    run("index_papers", tmp_path)
+    for mode in ("bm25", "hybrid"):
+        assert run(
+            "search_paper", "rareword", "--mode", mode, "-k", 1, "--files-only"
+        ).strip() == str(path)
+    path.unlink()
+    paper(path, "different text")
+    run("index_papers", tmp_path)
+    assert not run("search_paper", "rareword", "--mode", "bm25", "--files-only")
+    assert "分块 2" in run("index_status")
+
+
+def test_rebuild_scope_and_preserved_timestamp(tmp_path, run):
+    """重建清理限定目录，普通导入识别保留时间戳的等长变更。"""
+    import os
+
+    root = tmp_path / "pics"
+    root.mkdir()
+    outside = tmp_path / "outside.bmp"
+    source = root / "inside.bmp"
+    Image.new("RGB", (5, 5), "red").save(source)
+    Image.new("RGB", (6, 6), "blue").save(outside)
+    run("index_images", tmp_path)
+    stamp = source.stat().st_mtime_ns
+    Image.new("RGB", (5, 5), "blue").save(source)
+    os.utime(source, ns=(stamp, stamp))
+    assert "已索引" in run("index_images", root)
+    source.unlink()
+    outside.unlink()
+    run("index_images", root, "--rebuild")
+    assert "文件 1，分块 1，失效路径 1" in run("index_status", "--images")

@@ -1,5 +1,6 @@
 """文献和图像索引流程。模型与存储由调用方注入。"""
 
+import hashlib
 from pathlib import Path
 
 import numpy as np
@@ -17,24 +18,41 @@ class Library:
         self.index = index
         self.images = images
 
-    def ingest(self, path: Path) -> bool:
-        """导入单个文件，返回是否实际更新了索引。"""
+    def ingest(self, path: Path, rebuild: bool = False) -> bool:
+        """按内容导入单文件，文本向量和分块保持一一对应。
+
+        Args:
+            path: 待处理的本地文件。
+            rebuild: 真时强制重新编码当前文件，仍跳过相同内容的副本。
+        Returns:
+            实际编码并写入新向量时返回真。
+        """
+        # 步骤1：内容指纹可以识别文件大小不变、时间戳被保留的修改。
+        path = path.resolve()
         stat = path.stat()
-        stamp = f"{stat.st_size}:{stat.st_mtime_ns}"
-        if self.index.current(path, stamp):
+        legacy = f"{stat.st_size}:{stat.st_mtime_ns}"
+        with path.open("rb") as stream:
+            stamp = hashlib.file_digest(stream, "sha256").hexdigest()
+        if not rebuild and self.index.current(path, stamp, legacy):
+            return False
+        if self.index.duplicate(stamp, path):
+            # 文件被替换为另一个文档的副本时移除原路径的陈旧记录。
+            self.index.remove(path)
             return False
         if self.images:
             chunks = [Passage()]
             vectors = self.encoder.image(path)
         else:
             chunks = list(passages(path))
-            # 小批次推理限制峰值内存，全部成功后才写入数据库。
+            # 步骤2：Float32[blocks, 1024]，分批推理，全部成功后再替换旧记录。
             vectors = np.vstack(
                 [
                     self.encoder.texts([c.text for c in chunks[i : i + 4]])
                     for i in range(0, len(chunks), 4)
                 ]
             )
+        if path.stat().st_mtime_ns != stat.st_mtime_ns:
+            raise RuntimeError("编码期间文件发生变化，请重新导入")
         self.index.replace(path, stamp, chunks, vectors)
         return True
 

@@ -1,15 +1,20 @@
 """命令行参数、依赖装配及结果展示。"""
 
+import json
 from collections.abc import Callable
 from pathlib import Path
+from time import perf_counter
 from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.progress import track
 
 from src.config import IMAGES, INDEX, PAPERS
 from src.embeddings.onnx import OnnxEncoder
 from src.parsers.files import scan
+from src.retrieval.images import photo_prompt
+from src.retrieval.search import Mode, Search
 from src.services.deepseek import DeepSeekClassifier
 from src.services.library import Library
 from src.services.organizer import LocalClassifier, Organizer, parse_topics
@@ -44,33 +49,42 @@ def library(images: bool) -> Library:
 def batch(files: list[Path], action: Callable[[Path], str]) -> None:
     """隔离单文件错误，完成后报告失败数并返回非零退出码。"""
     failed = 0
-    for path in files:
+    started = perf_counter()
+    for path in track(
+        files, description="文件处理", console=err, disable=not err.is_terminal
+    ):
         try:
             typer.echo(f"{path}  {action(path)}")
         except Exception as exc:  # noqa: BLE001 — 隔离第三方解析器与推理后端的单文件错误
             failed += 1
             err.print(f"处理失败 {path}  {exc}")
     typer.echo(f"共 {len(files)} 个文件，成功 {len(files) - failed}，失败 {failed}")
+    typer.echo(f"耗时 {perf_counter() - started:.2f} 秒")
     if failed:
         raise typer.Exit(1)
 
 
-def ingest(root: Path, images: bool) -> None:
+def ingest(root: Path, images: bool, rebuild: bool) -> None:
     """递归扫描并增量导入指定类型的文件。"""
     store = library(images)
-    batch(scan(root, images), lambda p: "已索引" if store.ingest(p) else "未变化")
+    batch(
+        scan(root, images),
+        lambda p: "已索引" if store.ingest(p, rebuild) else "未变化或内容重复",
+    )
+    if rebuild:
+        typer.echo(f"清理失效分块 {store.index.prune(root)} 条")
 
 
 @app.command("index_papers")
-def index_papers(dir_path: Directory) -> None:
+def index_papers(dir_path: Directory, rebuild: bool = False) -> None:
     """递归导入 PDF 论文库。"""
-    ingest(dir_path, False)
+    ingest(dir_path, False, rebuild)
 
 
 @app.command("index_images")
-def index_images(dir_path: Directory) -> None:
+def index_images(dir_path: Directory, rebuild: bool = False) -> None:
     """递归导入图片库。"""
-    ingest(dir_path, True)
+    ingest(dir_path, True, rebuild)
 
 
 def organize(
@@ -124,11 +138,38 @@ def organize_papers(
     organize(scan(dir_path), dir_path, topics, dry_run, deepseek)
 
 
-def search(query: str, top_k: int, images: bool, files_only: bool) -> None:
+@app.command("index_status")
+def index_status(images: bool = False, details: bool = False) -> None:
+    """统计文件、分块和已失效路径，--details 逐条打印元数据。"""
+    catalog = library(images).index.catalog()
+    missing = sum(not p.is_file() for p in catalog)
+    typer.echo(
+        f"文件 {len(catalog)}，分块 {sum(m['count'] for m in catalog.values())}，失效路径 {missing}"
+    )
+    if details:
+        for path, meta in sorted(catalog.items()):
+            typer.echo(json.dumps({"path": str(path), **meta}, ensure_ascii=False))
+
+
+@app.command("remove_index")
+def remove_index(path: Path, images: bool = False) -> None:
+    """只移除指定文件的索引，保留源文件。"""
+    count = library(images).index.remove(path.resolve())
+    typer.echo(f"已移除 {count} 条索引记录")
+
+
+def search(
+    query: str, top_k: int, images: bool, files_only: bool, mode: Mode = Mode.DENSE
+) -> None:
     """输出排序结果，纯路径模式将诊断信息写入标准错误。"""
     if not query.strip():
         raise typer.BadParameter("搜索词不能为空")
-    results = library(images).search(query, top_k)
+    store = library(images)
+    results = (
+        store.search(query, top_k)
+        if images
+        else Search(store).search(query, top_k, mode)
+    )
     if not results:
         err.print("没有可用结果，请先导入对应文件库")
     for hit in results:
@@ -141,12 +182,18 @@ def search(query: str, top_k: int, images: bool, files_only: bool) -> None:
 
 
 @app.command("search_paper")
-def search_paper(query: str, top_k: Limit = 5, files_only: bool = False) -> None:
+def search_paper(
+    query: str, top_k: Limit = 5, files_only: bool = False, mode: Mode = Mode.DENSE
+) -> None:
     """按语义检索论文，使用 --files-only 仅返回文件路径。"""
-    search(query, top_k, False, files_only)
+    search(query, top_k, False, files_only, mode)
 
 
 @app.command("search_image")
-def search_image(query: str, top_k: Limit = 5, files_only: bool = False) -> None:
-    """使用自然语言查找匹配图片。"""
+def search_image(
+    query: str, top_k: Limit = 5, files_only: bool = False, photo: bool = False
+) -> None:
+    """使用自然语言查找匹配图片，--photo 将短类别名扩展成描述。"""
+    if photo and query.strip():
+        query = photo_prompt(query)
     search(query, top_k, True, files_only)
